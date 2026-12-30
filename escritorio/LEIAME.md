@@ -53,11 +53,15 @@ O que saber:
 
 ## Mesmo número no celular do escritório
 
-Quando alguém responde pelo aplicativo do celular, o robô para por 7 dias naquela conversa (`BOT_PAUSE_DAYS_AFTER_APP_REPLY`, em `app.env`). Desligue no aplicativo as mensagens automáticas de saudação e de ausência: para o sistema, elas parecem uma resposta da equipe e param o robô.
+Quando alguém responde pelo aplicativo do celular, o robô para por 7 dias naquela conversa (`BOT_PAUSE_DAYS_AFTER_APP_REPLY`, em `app.env`). No aplicativo, desligue a mensagem de saudação. A de ausência pode ficar ligada fora do horário de atendimento, com exatamente este texto, para não parar o robô:
+
+> Olá! Este é um aviso automático da Bessa Advocacia. Recebemos sua mensagem. Nosso atendimento é de segunda a sexta, das 9h às 11h e das 13h às 17h, e vamos responder no próximo horário.
+
+Se mudar o texto, mude também `BOT_PAUSE_IGNORED_APP_REPLIES` em `app.env` e rode `./instalar.sh`.
 
 Usar o número nos dois lugares exige uma empresa parceira da Meta. Essa ligação ainda não está feita.
 
-**Atenção:** esta pausa e o limite de 12 horas foram feitos neste repositório e não existem nas imagens 2.4.0, que são o padrão da instalação. Para tê-los:
+**Atenção:** esta pausa, a exceção da mensagem de ausência e o limite de 12 horas foram feitos neste repositório e não existem nas imagens 2.4.0, que são o padrão da instalação. Para tê-los:
 
 1. Ligue o GitHub Actions no repositório e, depois, junte o pull request à `main`.
 2. Espere o fluxo "Release" publicar as imagens em `ghcr.io/ricardomrqs`.
@@ -67,15 +71,17 @@ Não ligue a IA nem o número do celular antes disso.
 
 ## Ligação com o CRM
 
-Com o CRM no ar, crie a chave nele (Configurações, "Ligação com o WhatsApp") e rode a montagem com mais duas variáveis:
+**No mesmo computador**, não é preciso configurar nada aqui: cada caso novo vira cartão no quadro "Novos casos", e cada pedido de cliente, no quadro "Pedidos de clientes". O CRM busca esses cartões pela API, com um token do espaço de trabalho.
+
+**Em servidores diferentes**, o ChatbotX envia a ficha na hora. Com o CRM no ar, crie a chave nele (Configurações, "Ligação com o WhatsApp") e rode a montagem com mais duas variáveis:
 
 ```bash
 CRM_URL=https://... CRM_CHAVE=... CHATBOTX_URL=... CHATBOTX_TOKEN=... node ../montar.mjs
 ```
 
-Cada triagem passa a virar uma ficha no CRM. Se ele não responder, o caso novo vira cartão no quadro do ChatbotX, e o pedido de cliente fica anotado no contato. Use as duas variáveis sempre que rodar a montagem: sem elas, a ligação é desfeita.
+Cada triagem passa a virar uma ficha no CRM. Se ele não responder, a ficha vira cartão no quadro do ChatbotX. Use as duas variáveis sempre que rodar a montagem: sem elas, a ligação é desfeita.
 
-O endereço do CRM precisa ser público e com HTTPS, mesmo no mesmo servidor. Nesse caso, ponha a configuração do Caddy do CRM em `instalacao/extra/crm.caddy` e rode `docker compose restart caddy`. A chave fica guardada dentro do fluxo, visível para quem pode editar fluxos.
+O endereço do CRM precisa ser público e com HTTPS. A chave fica guardada dentro do fluxo, visível para quem pode editar fluxos.
 
 ## Cópia de segurança
 

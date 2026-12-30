@@ -15,7 +15,8 @@ if (!TOKEN) {
     "Defina CHATBOTX_TOKEN (Configurações > Integrações > Token do espaço de trabalho).",
   )
 }
-// Sem estas duas variáveis, o caso vira cartão no quadro do próprio ChatbotX.
+// Só para um CRM em outro servidor, com endereço público. No mesmo computador, deixe sem:
+// o CRM busca os cartões dos quadros "Novos casos" e "Pedidos de clientes" pela API.
 const CRM_URL = process.env.CRM_URL?.replace(/\/$/, "")
 const CRM_CHAVE = process.env.CRM_CHAVE
 if (Boolean(CRM_URL) !== Boolean(CRM_CHAVE)) {
@@ -120,6 +121,11 @@ for (const [i, name] of e.etapas.entries()) {
   }
 }
 const primeiraEtapa = etapas.find((s) => s.name === e.etapas[0]).id
+
+const pedidos = await ensure("/pipelines", "name", "Pedidos de clientes", {
+  type: "opportunity",
+})
+const etapaPedidos = (await api("GET", `/pipelines/${pedidos.id}`)).stages[0].id
 
 // ---------- peças dos fluxos ----------
 let seq = BigInt(Date.now()) * 1000n
@@ -313,16 +319,16 @@ function criarFluxo() {
       liga(k, caso, sim)
       liga(k, senao, nao)
     },
-    quadro: (title, description) =>
+    quadro: (title, description, pipelineId, stageId) =>
       passo("pipeline", {
-        pipelineId: quadro.id,
+        pipelineId,
         action: "addToPipeline",
         title,
         description,
         assigneeMemberIds: [],
         assigneeInboxTeamIds: [],
         status: "open",
-        stageId: primeiraEtapa,
+        stageId,
         dueDate: { mode: "none" },
         fieldValues: [],
         states: ["success", "error", "skip"].map((stateType) => ({
@@ -456,7 +462,12 @@ function casoNovo(t) {
     "ficha",
   )
   const nota = t.passo("addContactNotes", { content: resumo })
-  const cartao = t.quadro("{{Nome completo}} - {{Assunto}}", resumo)
+  const cartao = t.quadro(
+    "{{Nome completo}} - {{Assunto}}",
+    resumo,
+    quadro.id,
+    primeiraEtapa,
+  )
   if (!CRM_URL) {
     t.acao("ficha", "Registrar o caso", 2160, 200, [nota, cartao], "horas")
     return
@@ -475,7 +486,16 @@ function casoNovo(t) {
 }
 
 function casoDeCliente(t) {
-  const fim = CRM_URL ? "avisaCrm" : "horas"
+  const cartao = t.quadro(
+    "{{Nome completo}} - {{Assunto}}",
+    [
+      "Nome: {{Nome completo}}",
+      "Assunto: {{Assunto}}",
+      "Resumo: {{Resumo do caso}}",
+    ].join("\n"),
+    pedidos.id,
+    etapaPedidos,
+  )
   t.pergunta(
     "nomeCliente",
     "Nome do cliente",
@@ -505,7 +525,7 @@ function casoDeCliente(t) {
       ],
       ["Outro assunto", "detalhe", [t.guarda("Assunto", "Outro assunto")]],
     ],
-    fim,
+    "registra",
   )
   t.pergunta(
     "detalhe",
@@ -523,7 +543,7 @@ function casoDeCliente(t) {
     1080,
     560,
     "Pode enviar o documento ou a foto por aqui. A equipe confere e confirma o recebimento.",
-    fim,
+    "registra",
   )
   t.acao(
     "anota",
@@ -536,14 +556,17 @@ function casoDeCliente(t) {
           "Cliente: {{Nome completo}}\nPedido: {{Assunto}}\nMensagem: {{Resumo do caso}}",
       }),
     ],
-    fim,
+    "registra",
   )
-  if (CRM_URL) {
-    const campos = { assunto: "{{Assunto}}", resumo: "{{Resumo do caso}}" }
-    t.acao("avisaCrm", "Enviar o pedido ao CRM", 1800, 450, [
-      t.crm("avisaCrm", "cliente", campos, "horas", "horas"),
-    ])
+  if (!CRM_URL) {
+    t.acao("registra", "Registrar o pedido", 1800, 450, [cartao], "horas")
+    return
   }
+  const campos = { assunto: "{{Assunto}}", resumo: "{{Resumo do caso}}" }
+  t.acao("registra", "Enviar o pedido ao CRM", 1800, 450, [
+    t.crm("registra", "cliente", campos, "horas", "cartao"),
+  ])
+  t.acao("cartao", "CRM não respondeu", 1800, 620, [cartao], "horas")
 }
 
 const t = criarFluxo()
@@ -680,5 +703,5 @@ console.log(
 console.log(
   CRM_URL
     ? "CRM: os casos vão para o CRM."
-    : "CRM: não ligado; os casos ficam no quadro do ChatbotX.",
+    : "CRM: os casos ficam nos quadros do ChatbotX, de onde o CRM pode buscar.",
 )

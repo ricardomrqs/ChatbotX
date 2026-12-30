@@ -55,6 +55,7 @@ NEXT_PUBLIC_INTERNAL_STORAGE_URL=https://$DOMINIO/storage/
 SCHEDULER_BUCKET_RANGE=0-255
 REALTIME_HOST=0.0.0.0
 BOT_PAUSE_DAYS_AFTER_APP_REPLY=7
+BOT_PAUSE_IGNORED_APP_REPLIES=Olá! Este é um aviso automático da Bessa Advocacia. Recebemos sua mensagem. Nosso atendimento é de segunda a sexta, das 9h às 11h e das 13h às 17h, e vamos responder no próximo horário.
 AI_HISTORY_LOOKBACK_HOURS=12
 SMTP_SERVER=smtps://$(codifica "$SMTP_USER"):$(codifica "$SMTP_PASS")@${SMTP_HOST:-smtp.gmail.com}:465
 SMTP_FROM=$SMTP_USER
