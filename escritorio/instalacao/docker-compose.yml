@@ -1,0 +1,153 @@
+# Instalação do escritório. As senhas ficam no arquivo .env, criado pelo instalar.sh.
+# Só o Caddy (HTTPS) fica exposto na internet.
+name: escritorio
+
+x-app: &app
+  platform: linux/amd64
+  restart: unless-stopped
+  env_file: app.env
+  networks: [main]
+  logging: &logging
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+x-depende: &depende
+  postgres: { condition: service_healthy }
+  redis: { condition: service_healthy }
+  filesystem: { condition: service_healthy }
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMINIO: ${DOMINIO:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    networks:
+      main:
+        # Os programas também chegam aos arquivos por este endereço, sem sair do servidor.
+        aliases: ["arquivos.${DOMINIO:?}"]
+    logging: *logging
+
+  postgres:
+    image: timescale/timescaledb-ha:pg18.4-ts2.27.2-all
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: chatbotx
+      POSTGRES_USER: chatbotx
+      POSTGRES_PASSWORD: ${SENHA_BANCO:?}
+    volumes: ["db-data:/home/postgres/pgdata"]
+    networks: [main]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d chatbotx -U chatbotx"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    logging: *logging
+
+  redis:
+    image: redis:8.8.0-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: ["redis-data:/data"]
+    networks: [main]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging: *logging
+
+  filesystem:
+    image: rustfs/rustfs:1.0.0-beta.8
+    restart: unless-stopped
+    command: server /data
+    environment: &arquivos
+      RUSTFS_ACCESS_KEY: chatbotx
+      RUSTFS_SECRET_KEY: ${SENHA_ARQUIVOS:?}
+    volumes: ["filesystem-data:/data"]
+    networks: [main]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    logging: *logging
+
+  # Leitura livre só na pasta "public"; enviar ou alterar exige assinatura do sistema.
+  filesystem-init:
+    image: rustfs/rc:v0.1.22
+    depends_on:
+      filesystem: { condition: service_healthy }
+    environment: *arquivos
+    networks: [main]
+    entrypoint: >
+      /bin/sh -c "rc alias set local http://filesystem:9000 $${RUSTFS_ACCESS_KEY} $${RUSTFS_SECRET_KEY}
+      && rc mb local/chatbotx --ignore-existing
+      && touch /tmp/empty && rc cp /tmp/empty local/chatbotx/public/
+      && rc anonymous set download local/chatbotx/public"
+
+  builder:
+    <<: *app
+    image: ghcr.io/chatbotxio/chatbotx-builder:${VERSAO:?}
+    depends_on: *depende
+    environment:
+      RUN_DB_MIGRATE: "true"
+      RUN_DB_SEED: "true"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
+
+  worker:
+    <<: *app
+    image: ghcr.io/chatbotxio/chatbotx-worker:${VERSAO:?}
+    networks: [main, executor]
+    depends_on:
+      <<: *depende
+      builder: { condition: service_healthy }
+      javascript-executor: { condition: service_healthy }
+
+  realtime:
+    <<: *app
+    image: ghcr.io/chatbotxio/chatbotx-realtime:${VERSAO:?}
+    depends_on: *depende
+
+  javascript-executor:
+    image: ghcr.io/chatbotxio/chatbotx-javascript-executor:${VERSAO:?}
+    platform: linux/amd64
+    restart: unless-stopped
+    environment:
+      JAVASCRIPT_EXECUTOR_TOKEN: ${TOKEN_EXECUTOR:?}
+      MAX_CONCURRENCY: "2"
+    networks: [executor]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
+    pids_limit: 128
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3210/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    logging: *logging
+
+networks:
+  main:
+  executor:
+    internal: true
+
+volumes:
+  caddy-data:
+  db-data:
+  redis-data:
+  filesystem-data:

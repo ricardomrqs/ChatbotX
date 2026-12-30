@@ -1,0 +1,80 @@
+{
+  "horario": {
+    "dias": [1, 2, 3, 4, 5],
+    "periodos": [["09:00", "11:00"], ["13:00", "17:00"]]
+  },
+  "diasDePausaDoRobo": 7,
+  "areas": [
+    { "opcao": "Trabalho", "etiqueta": "Trabalhista" },
+    { "opcao": "Aposentadoria e INSS", "etiqueta": "Previdenciário" },
+    { "opcao": "Consumidor e bancos", "etiqueta": "Cível - consumidor" },
+    { "opcao": "Contrato ou imóvel", "etiqueta": "Cível - contratos" },
+    { "opcao": "Impostos", "etiqueta": "Tributário" },
+    { "opcao": "Minha empresa", "etiqueta": "Empresarial" },
+    { "opcao": "Outro ou não sei", "etiqueta": "Área a definir" }
+  ],
+  "etapas": [
+    "Novo contato",
+    "Em análise",
+    "Aguardando documentos",
+    "Proposta enviada",
+    "Contrato para assinar",
+    "Fechado",
+    "Não fechou"
+  ],
+  "palavras": {
+    "endereco": [
+      "horário",
+      "horario",
+      "endereço",
+      "endereco",
+      "onde fica",
+      "qual o horário",
+      "qual o endereço"
+    ],
+    "equipe": [
+      "atendente",
+      "falar com advogado",
+      "falar com o advogado",
+      "falar com um advogado",
+      "falar com uma pessoa",
+      "falar com alguém",
+      "falar com o dr",
+      "falar com o ricardo"
+    ]
+  },
+  "textos": {
+    "boasVindas": "Olá! Este é o atendimento automático da Bessa Advocacia, em Uberaba/MG.\n\nVou fazer algumas perguntas rápidas e depois o advogado continua a conversa com você. Suas respostas são usadas só para o seu atendimento: https://www.bessaadvocacia.com.br/privacidade/\n\nComo podemos ajudar?",
+    "endereco": "Atendemos de segunda a sexta, das 9h às 11h e das 13h às 17h.\n\nRua Luiz Soares, 479, Sala 05, Bairro Fabrício, Uberaba/MG. Para quem é de outra cidade, atendemos por vídeo.\n\nPara começar um atendimento, é só escrever sua mensagem.",
+    "forma": "Como você prefere ser atendido? O escritório fica em Uberaba/MG, e também atendemos por vídeo.",
+    "repete": "Por favor, toque em uma das opções. Se preferir falar com uma pessoa, escreva de novo e eu passo para a equipe.",
+    "aberto": "Obrigado! Suas informações já estão com a equipe. A conversa continua por aqui, assim que alguém estiver disponível.",
+    "fechado": "Obrigado! Suas informações ficaram registradas. Atendemos de segunda a sexta, das 9h às 11h e das 13h às 17h, e vamos responder por aqui no próximo horário de atendimento."
+  },
+  "respostasProntas": [
+    {
+      "atalho": "documentos",
+      "texto": "Para analisar o seu caso, preciso destes documentos: documento com foto, CPF, comprovante de endereço e o que você tiver sobre o caso (contratos, mensagens, comprovantes). Pode enviar as fotos por aqui."
+    },
+    {
+      "atalho": "faltadocumento",
+      "texto": "Olá! Ainda faltam documentos para eu dar andamento ao seu caso. Consegue enviar por aqui?"
+    },
+    {
+      "atalho": "audiencia",
+      "texto": "Olá! Sua audiência está marcada para o dia ___, às ___. Local ou link: ___. Leve um documento com foto e chegue com 30 minutos de antecedência. Podemos conversar antes para tirar suas dúvidas?"
+    },
+    {
+      "atalho": "semnovidade",
+      "texto": "Olá! Consultei o seu processo hoje e não há movimentação nova. Assim que houver, aviso você por aqui."
+    },
+    {
+      "atalho": "proposta",
+      "texto": "Conforme conversamos, segue a proposta de honorários. Leia com calma e me diga se ficou alguma dúvida."
+    },
+    {
+      "atalho": "contrato",
+      "texto": "Enviei o contrato para assinatura. Se tiver dificuldade para assinar ou alguma dúvida sobre o texto, me avise por aqui."
+    }
+  ]
+}
