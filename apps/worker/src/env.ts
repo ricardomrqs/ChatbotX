@@ -132,6 +132,14 @@ export const env = createEnv({
       .min(1)
       .max(200)
       .default(10),
+    // Days the bot stays paused in a conversation after a person answers it from
+    // the channel's own app (WhatsApp Business coexistence). Unset or 0 = off.
+    BOT_PAUSE_DAYS_AFTER_APP_REPLY: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(365)
+      .default(0),
     // Every outbound send (comment replies, flow steps, broadcasts, inbox
     // messages) shares the `chat` queue, so its parallelism caps how fast any
     // of them leave. Defaults to the shared worker default.

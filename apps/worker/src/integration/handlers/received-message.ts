@@ -131,7 +131,10 @@ import {
   toKeepOriginal,
 } from "@chatbotx.io/sdk"
 import { createId, isEmailThreadSourceId } from "@chatbotx.io/utils"
-import { reviewConversationSourceId } from "@chatbotx.io/utils/conversation"
+import {
+  conversationKindOfSource,
+  reviewConversationSourceId,
+} from "@chatbotx.io/utils/conversation"
 import { hasGoogleClick } from "@chatbotx.io/utils/google-click"
 import { isLazyAvatarChannel } from "@chatbotx.io/utils/live-media"
 import { PAID_AD_REFERRAL_SOURCE } from "@chatbotx.io/utils/referral"
@@ -156,6 +159,7 @@ import {
 } from "@chatbotx.io/worker-config"
 import { UnrecoverableError } from "bullmq"
 import { normalizeError } from "universal-error-normalizer"
+import { env } from "../../env"
 import { ingressConversationLockKey } from "../../lib/ingress-lock"
 import { LOCK_CONTENTION_POLICY } from "../../lib/lock-contention-deferral"
 import { logger } from "../../lib/logger"
@@ -2075,6 +2079,63 @@ const isHumanNativeAppEcho = (props: {
   !props.keepUnread &&
   props.echoOrigin !== echoOrigins.enum.thirdParty
 
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * A person answered from the channel's own app: pause the bot so both do not
+ * answer the customer. Swallows failures, because the message is already stored
+ * and a retry would see a duplicate and never get here.
+ */
+const pauseBotAfterAppReply = async (props: {
+  inbox: InboxModel
+  conversation: ConversationModel
+  echoOrigin?: EchoOrigin | null
+  incomingMessage: IncomingMessage
+}): Promise<void> => {
+  const { inbox, conversation } = props
+  const days = env.BOT_PAUSE_DAYS_AFTER_APP_REPLY
+  if (
+    !days ||
+    props.echoOrigin !== echoOrigins.enum.firstParty ||
+    props.incomingMessage.messageType !== messageTypes.enum.outgoing ||
+    conversationKindOfSource(conversation.sourceId) !== "direct"
+  ) {
+    return
+  }
+  // Never shorten a longer pause a member chose, "forever" (null) included.
+  const resumeAt = conversation.botResumeAt
+  const isPausedLonger =
+    !conversation.botEnabled &&
+    conversation.botPauseReason !== null &&
+    (resumeAt === null || resumeAt.getTime() > Date.now() + days * DAY_MS)
+  if (isPausedLonger) {
+    return
+  }
+  try {
+    await conversationService.setBotEnabledByIds({
+      workspaceId: inbox.workspaceId,
+      ids: [conversation.id],
+      botEnabled: false,
+      botPauseReason: "memberReply",
+      botPauseDuration: { unit: "days", amount: days },
+      triggerContext: {
+        triggerSource: "worker",
+        triggerHandler: "received-message",
+        triggerType: "conversation_transferred_to_human",
+      },
+    })
+  } catch (err) {
+    logger.error(
+      {
+        err,
+        workspaceId: inbox.workspaceId,
+        conversationId: conversation.id,
+      },
+      "Unable to pause the bot after a reply from the channel app",
+    )
+  }
+}
+
 const AD_REF_DEDUPE_MS = 10_000
 
 /**
@@ -2157,6 +2218,8 @@ const persistNewMessageSideEffects = async (props: {
   if (trackingInvalidation) {
     await contactInboxService.invalidateTracking(trackingInvalidation)
   }
+
+  await pauseBotAfterAppReply(props)
 
   // Before the message is announced (realtime, `message:received`): see
   // `reopenOnContactMessage`. Decided on the `archivedAt` the activity write
