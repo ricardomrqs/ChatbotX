@@ -15,6 +15,12 @@ if (!TOKEN) {
     "Defina CHATBOTX_TOKEN (Configurações > Integrações > Token do espaço de trabalho).",
   )
 }
+// Sem estas duas variáveis, o caso vira cartão no quadro do próprio ChatbotX.
+const CRM_URL = process.env.CRM_URL?.replace(/\/$/, "")
+const CRM_CHAVE = process.env.CRM_CHAVE
+if (Boolean(CRM_URL) !== Boolean(CRM_CHAVE)) {
+  throw new Error("Para ligar o CRM, defina CRM_URL e CRM_CHAVE.")
+}
 const e = JSON.parse(
   readFileSync(new URL("./escritorio.json", import.meta.url), "utf8"),
 )
@@ -28,6 +34,11 @@ async function api(method, path, body) {
     },
     body: body && JSON.stringify(body),
   })
+  if (r.status === 429) {
+    const segundos = Number(r.headers.get("retry-after")) || 10
+    await new Promise((segue) => setTimeout(segue, segundos * 1000))
+    return api(method, path, body)
+  }
   const text = await r.text()
   if (!r.ok) {
     throw new Error(`${method} ${path}: ${r.status} ${text.slice(0, 1500)}`)
@@ -156,6 +167,38 @@ function criarFluxo() {
         operation: SET,
         value,
       }),
+    // Quem volta a escrever começa sem as respostas da vez anterior.
+    limpa: () =>
+      [
+        "Assunto",
+        "Prazo ou audiência",
+        "Resumo do caso",
+        "Forma de atendimento",
+      ].map((nome) => passo("clearCustomField", { inputFieldId: campo[nome] })),
+    // Manda a ficha ao CRM. Se ele não responder, segue por `falhou`.
+    crm(k, tipo, campos, sim, falhou) {
+      const ok = { id: novoId(), stateType: "success" }
+      const erro = { id: novoId(), stateType: "error" }
+      liga(k, ok.id, sim)
+      liga(k, erro.id, falhou)
+      return passo("callApi", {
+        method: "POST",
+        url: `${CRM_URL}/api/whatsapp/atendimentos`,
+        headers: [{ key: "Authorization", value: `Bearer ${CRM_CHAVE}` }],
+        body: {
+          bodyType: "json",
+          jsonBody: JSON.stringify({
+            tipo,
+            contato_id: "{{user_id}}",
+            telefone: "{{phone}}",
+            nome: "{{Nome completo}}",
+            ...campos,
+          }),
+        },
+        mapping: [],
+        states: [ok, erro],
+      })
+    },
     mensagem(k, name, x, y, text, proximo) {
       node(k, "sendMessage", name, x, y, {
         beforeStep: canal(),
@@ -337,11 +380,172 @@ function encerrar(f, x, y) {
   )
   f.acao("equipe", "Passar para a equipe", x + 720, y, [
     f.passo("markConversationAsUnread", {}),
+    // A IA não lê as respostas da triagem quando o robô voltar.
+    f.passo("aiDeleteMessageHistory", { provider: "gemini" }),
     pausa(f),
   ])
 }
 
-// ---------- fluxo 1: triagem ----------
+// ---------- triagem: pelo menu, ou direto quando a IA já entendeu o pedido ----------
+function casoNovo(t) {
+  t.pergunta(
+    "nome",
+    "Nome",
+    360,
+    200,
+    "Para começar, qual é o seu nome completo?",
+    "Nome completo",
+    "Pode escrever o seu nome, por favor?",
+    "area",
+  )
+  t.menu(
+    "area",
+    "Assunto",
+    720,
+    200,
+    "O seu caso tem a ver com o quê?",
+    e.areas.map((a) => [
+      a.opcao,
+      "prazo",
+      [t.guarda("Assunto", a.etiqueta), t.etiqueta(a.etiqueta)],
+    ]),
+    "ficha",
+  )
+  t.menu(
+    "prazo",
+    "Prazo",
+    1080,
+    200,
+    "Você recebeu alguma intimação, ou tem prazo ou audiência marcada?",
+    [
+      [
+        "Sim",
+        "caso",
+        [t.guarda("Prazo ou audiência", "Sim"), t.etiqueta("Urgente")],
+      ],
+      ["Não", "caso", [t.guarda("Prazo ou audiência", "Não")]],
+      ["Não sei", "caso", [t.guarda("Prazo ou audiência", "Não sabe")]],
+    ],
+    "ficha",
+  )
+  t.pergunta(
+    "caso",
+    "Resumo do caso",
+    1440,
+    200,
+    "Conte em poucas palavras o que aconteceu e, se houver prazo, a data. Os documentos ficam para depois.",
+    "Resumo do caso",
+    "Pode escrever em uma mensagem o que aconteceu?",
+    "forma",
+  )
+  t.menu(
+    "forma",
+    "Forma de atendimento",
+    1800,
+    200,
+    e.textos.forma,
+    [
+      [
+        "No escritório",
+        "ficha",
+        [t.guarda("Forma de atendimento", "No escritório")],
+      ],
+      ["Por vídeo", "ficha", [t.guarda("Forma de atendimento", "Por vídeo")]],
+      ["Tanto faz", "ficha", [t.guarda("Forma de atendimento", "Tanto faz")]],
+    ],
+    "ficha",
+  )
+  const nota = t.passo("addContactNotes", { content: resumo })
+  const cartao = t.quadro("{{Nome completo}} - {{Assunto}}", resumo)
+  if (!CRM_URL) {
+    t.acao("ficha", "Registrar o caso", 2160, 200, [nota, cartao], "horas")
+    return
+  }
+  const campos = {
+    assunto: "{{Assunto}}",
+    prazo: "{{Prazo ou audiência}}",
+    forma: "{{Forma de atendimento}}",
+    resumo: "{{Resumo do caso}}",
+  }
+  t.acao("ficha", "Enviar o caso ao CRM", 2160, 200, [
+    nota,
+    t.crm("ficha", "novo", campos, "horas", "cartao"),
+  ])
+  t.acao("cartao", "CRM não respondeu", 2160, 20, [cartao], "horas")
+}
+
+function casoDeCliente(t) {
+  const fim = CRM_URL ? "avisaCrm" : "horas"
+  t.pergunta(
+    "nomeCliente",
+    "Nome do cliente",
+    360,
+    450,
+    "Que bom falar com você de novo. Qual é o seu nome completo?",
+    "Nome completo",
+    "Pode escrever o seu nome, por favor?",
+    "pedido",
+  )
+  t.menu(
+    "pedido",
+    "O que precisa",
+    720,
+    450,
+    "O que você precisa?",
+    [
+      [
+        "Andamento do caso",
+        "detalhe",
+        [t.guarda("Assunto", "Andamento do caso")],
+      ],
+      [
+        "Enviar documento",
+        "documento",
+        [t.guarda("Assunto", "Enviar documento")],
+      ],
+      ["Outro assunto", "detalhe", [t.guarda("Assunto", "Outro assunto")]],
+    ],
+    fim,
+  )
+  t.pergunta(
+    "detalhe",
+    "Detalhe do pedido",
+    1080,
+    400,
+    "Escreva sua dúvida e, se souber, o número do processo.",
+    "Resumo do caso",
+    "Pode escrever sua dúvida em uma mensagem?",
+    "anota",
+  )
+  t.mensagem(
+    "documento",
+    "Pedir documento",
+    1080,
+    560,
+    "Pode enviar o documento ou a foto por aqui. A equipe confere e confirma o recebimento.",
+    fim,
+  )
+  t.acao(
+    "anota",
+    "Anotar o pedido",
+    1440,
+    450,
+    [
+      t.passo("addContactNotes", {
+        content:
+          "Cliente: {{Nome completo}}\nPedido: {{Assunto}}\nMensagem: {{Resumo do caso}}",
+      }),
+    ],
+    fim,
+  )
+  if (CRM_URL) {
+    const campos = { assunto: "{{Assunto}}", resumo: "{{Resumo do caso}}" }
+    t.acao("avisaCrm", "Enviar o pedido ao CRM", 1800, 450, [
+      t.crm("avisaCrm", "cliente", campos, "horas", "horas"),
+    ])
+  }
+}
+
 const t = criarFluxo()
 t.menu(
   "inicio",
@@ -350,159 +554,53 @@ t.menu(
   300,
   e.textos.boasVindas,
   [
-    ["Primeiro contato", "nome", [t.etiqueta("Primeiro contato")]],
-    ["Já sou cliente", "nomeCliente", [t.etiqueta("Cliente")]],
+    [
+      "Primeiro contato",
+      "nome",
+      [t.etiqueta("Primeiro contato"), ...t.limpa()],
+    ],
+    ["Já sou cliente", "nomeCliente", [t.etiqueta("Cliente"), ...t.limpa()]],
     ["Horário e endereço", "endereco"],
   ],
   "horas",
 )
 t.mensagem("endereco", "Horário e endereço", 360, 700, e.textos.endereco)
-
-t.pergunta(
-  "nome",
-  "Nome",
-  360,
-  200,
-  "Para começar, qual é o seu nome completo?",
-  "Nome completo",
-  "Pode escrever o seu nome, por favor?",
-  "area",
-)
-t.menu(
-  "area",
-  "Assunto",
-  720,
-  200,
-  "O seu caso tem a ver com o quê?",
-  e.areas.map((a) => [
-    a.opcao,
-    "prazo",
-    [t.guarda("Assunto", a.etiqueta), t.etiqueta(a.etiqueta)],
-  ]),
-  "ficha",
-)
-t.menu(
-  "prazo",
-  "Prazo",
-  1080,
-  200,
-  "Você recebeu alguma intimação, ou tem prazo ou audiência marcada?",
-  [
-    [
-      "Sim",
-      "caso",
-      [t.guarda("Prazo ou audiência", "Sim"), t.etiqueta("Urgente")],
-    ],
-    ["Não", "caso", [t.guarda("Prazo ou audiência", "Não")]],
-    ["Não sei", "caso", [t.guarda("Prazo ou audiência", "Não sabe")]],
-  ],
-  "ficha",
-)
-t.pergunta(
-  "caso",
-  "Resumo do caso",
-  1440,
-  200,
-  "Conte em poucas palavras o que aconteceu e, se houver prazo, a data. Os documentos ficam para depois.",
-  "Resumo do caso",
-  "Pode escrever em uma mensagem o que aconteceu?",
-  "forma",
-)
-t.menu(
-  "forma",
-  "Forma de atendimento",
-  1800,
-  200,
-  e.textos.forma,
-  [
-    [
-      "No escritório",
-      "ficha",
-      [t.guarda("Forma de atendimento", "No escritório")],
-    ],
-    ["Por vídeo", "ficha", [t.guarda("Forma de atendimento", "Por vídeo")]],
-    ["Tanto faz", "ficha", [t.guarda("Forma de atendimento", "Tanto faz")]],
-  ],
-  "ficha",
-)
-t.acao(
-  "ficha",
-  "Registrar o caso",
-  2160,
-  200,
-  [
-    t.passo("addContactNotes", { content: resumo }),
-    t.quadro("{{Nome completo}} - {{Assunto}}", resumo),
-  ],
-  "horas",
-)
-
-t.pergunta(
-  "nomeCliente",
-  "Nome do cliente",
-  360,
-  450,
-  "Que bom falar com você de novo. Qual é o seu nome completo?",
-  "Nome completo",
-  "Pode escrever o seu nome, por favor?",
-  "pedido",
-)
-t.menu(
-  "pedido",
-  "O que precisa",
-  720,
-  450,
-  "O que você precisa?",
-  [
-    [
-      "Andamento do caso",
-      "detalhe",
-      [t.guarda("Assunto", "Andamento do caso")],
-    ],
-    [
-      "Enviar documento",
-      "documento",
-      [t.guarda("Assunto", "Enviar documento")],
-    ],
-    ["Outro assunto", "detalhe", [t.guarda("Assunto", "Outro assunto")]],
-  ],
-  "horas",
-)
-t.pergunta(
-  "detalhe",
-  "Detalhe do pedido",
-  1080,
-  400,
-  "Escreva sua dúvida e, se souber, o número do processo.",
-  "Resumo do caso",
-  "Pode escrever sua dúvida em uma mensagem?",
-  "anota",
-)
-t.mensagem(
-  "documento",
-  "Pedir documento",
-  1080,
-  560,
-  "Pode enviar o documento ou a foto por aqui. A equipe confere e confirma o recebimento.",
-  "horas",
-)
-t.acao(
-  "anota",
-  "Anotar o pedido",
-  1440,
-  450,
-  [
-    t.passo("addContactNotes", {
-      content:
-        "Cliente: {{Nome completo}}\nPedido: {{Assunto}}\nMensagem: {{Resumo do caso}}",
-    }),
-  ],
-  "horas",
-)
+casoNovo(t)
+casoDeCliente(t)
 encerrar(t, 2520, 400)
 const triagem = await publicar("Triagem do escritório", t)
 
-// ---------- fluxos 2 e 3: endereço e pessoa ----------
+async function entradaPelaIA(name, texto, etiqueta, montar, pergunta) {
+  const f = criarFluxo()
+  f.mensagem("aviso", "Aviso", -360, 300, texto, "marca")
+  f.acao(
+    "marca",
+    "Etiqueta",
+    0,
+    300,
+    [f.etiqueta(etiqueta), ...f.limpa()],
+    pergunta,
+  )
+  montar(f)
+  encerrar(f, 2520, 400)
+  return await publicar(name, f)
+}
+const novo = await entradaPelaIA(
+  "Caso novo (pela IA)",
+  e.textos.casoNovo,
+  "Primeiro contato",
+  casoNovo,
+  "nome",
+)
+const cliente = await entradaPelaIA(
+  "Já é cliente (pela IA)",
+  e.textos.cliente,
+  "Cliente",
+  casoDeCliente,
+  "nomeCliente",
+)
+
+// ---------- endereço e pessoa ----------
 const h = criarFluxo()
 h.mensagem("a", "Horário e endereço", 0, 0, e.textos.endereco)
 const endereco = await publicar("Horário e endereço", h)
@@ -530,4 +628,57 @@ await api("PATCH", "/workspace/settings", {
   timezone: "America/Sao_Paulo",
   targetCountry: "BR",
 })
-console.log(JSON.stringify({ triagem, endereco, pessoa, quadro: quadro.id }))
+
+// ---------- IA da recepção ----------
+// Sem o Gemini conectado, ou se ele falhar, a triagem com botões responde no lugar da IA.
+const gemini = await api("GET", "/integrations/ai/gemini").catch((erro) => {
+  if (erro.message.includes(": 404 ")) {
+    return null
+  }
+  throw erro
+})
+const ligada = Boolean(e.ia.ligada && gemini)
+const funcoes = []
+for (const [name, flowId] of [
+  ["caso_novo", novo],
+  ["ja_e_cliente", cliente],
+  ["falar_com_a_equipe", pessoa],
+]) {
+  const funcao = {
+    name,
+    purpose: e.ia.funcoes[name],
+    dataCollect: [],
+    triggerFlowId: flowId,
+  }
+  const { id } = await ensure("/ai-functions", "name", name, funcao)
+  await api("PUT", `/ai-functions/${id}`, funcao)
+  funcoes.push(`fn:${id}`)
+}
+const agente = {
+  prompt: [...e.ia.instrucoes, `- ${e.textos.endereco}`].join("\n"),
+  messages: [],
+  models: e.ia.modelos.map((model) => ({ provider: "gemini", model })),
+  temperature: 0.2,
+  maxOutputTokens: 1024,
+  tools: funcoes,
+  isDefault: ligada,
+}
+const { id: agenteId } = await ensure("/ai-agents", "name", "Recepção", agente)
+await api("PATCH", `/ai-agents/${agenteId}`, agente)
+if (gemini) {
+  await api("PATCH", "/integrations/ai/gemini", { autoReply: ligada })
+}
+
+console.log(
+  JSON.stringify({ triagem, endereco, pessoa, novo, cliente, agenteId }),
+)
+console.log(
+  ligada
+    ? "IA da recepção: ligada."
+    : "IA da recepção: desligada. O atendimento segue pelo menu. Para ligar, conecte o Gemini (chave de conta paga) em Configurações > Integrações e rode de novo.",
+)
+console.log(
+  CRM_URL
+    ? "CRM: os casos vão para o CRM."
+    : "CRM: não ligado; os casos ficam no quadro do ChatbotX.",
+)

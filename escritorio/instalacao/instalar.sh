@@ -54,11 +54,14 @@ S3_REGION=us-west-2
 NEXT_PUBLIC_INTERNAL_STORAGE_URL=https://$DOMINIO/storage/
 SCHEDULER_BUCKET_RANGE=0-255
 REALTIME_HOST=0.0.0.0
+BOT_PAUSE_DAYS_AFTER_APP_REPLY=7
+AI_HISTORY_LOOKBACK_HOURS=12
 SMTP_SERVER=smtps://$(codifica "$SMTP_USER"):$(codifica "$SMTP_PASS")@${SMTP_HOST:-smtp.gmail.com}:465
 SMTP_FROM=$SMTP_USER
 EOF
   cat > .env <<EOF
 DOMINIO=$DOMINIO
+IMAGENS=ghcr.io/chatbotxio
 VERSAO=2.4.0
 SENHA_BANCO=$SENHA_BANCO
 SENHA_ARQUIVOS=$SENHA_ARQUIVOS
@@ -67,6 +70,7 @@ EOF
   mv app.env.novo app.env
 fi
 
+mkdir -p extra
 [ "${SO_CONFIGURAR:-}" = 1 ] && { echo "Configuração criada."; exit 0; }
 docker compose pull
 docker compose up -d --wait --wait-timeout 600 postgres redis filesystem caddy

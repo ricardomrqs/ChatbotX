@@ -38,3 +38,6 @@ arquivos.{$DOMINIO} {
 	respond @lista 403
 	reverse_proxy filesystem:9000
 }
+
+# Outros sistemas no mesmo servidor, como o CRM. Um arquivo .caddy para cada um.
+import extra/*.caddy

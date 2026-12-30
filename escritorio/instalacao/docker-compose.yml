@@ -25,6 +25,7 @@ services:
       DOMINIO: ${DOMINIO:?}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./extra:/etc/caddy/extra:ro
       - caddy-data:/data
     networks:
       main:
@@ -94,7 +95,7 @@ services:
 
   builder:
     <<: *app
-    image: ghcr.io/chatbotxio/chatbotx-builder:${VERSAO:?}
+    image: ${IMAGENS:-ghcr.io/chatbotxio}/chatbotx-builder:${VERSAO:?}
     depends_on: *depende
     environment:
       RUN_DB_MIGRATE: "true"
@@ -108,7 +109,7 @@ services:
 
   worker:
     <<: *app
-    image: ghcr.io/chatbotxio/chatbotx-worker:${VERSAO:?}
+    image: ${IMAGENS:-ghcr.io/chatbotxio}/chatbotx-worker:${VERSAO:?}
     networks: [main, executor]
     depends_on:
       <<: *depende
@@ -117,11 +118,11 @@ services:
 
   realtime:
     <<: *app
-    image: ghcr.io/chatbotxio/chatbotx-realtime:${VERSAO:?}
+    image: ${IMAGENS:-ghcr.io/chatbotxio}/chatbotx-realtime:${VERSAO:?}
     depends_on: *depende
 
   javascript-executor:
-    image: ghcr.io/chatbotxio/chatbotx-javascript-executor:${VERSAO:?}
+    image: ${IMAGENS:-ghcr.io/chatbotxio}/chatbotx-javascript-executor:${VERSAO:?}
     platform: linux/amd64
     restart: unless-stopped
     environment:

@@ -3,7 +3,7 @@
 Configuração do ChatbotX para a Bessa Advocacia.
 
 - `escritorio.json`: horários, textos, áreas, etapas e respostas prontas. É aqui que se muda o conteúdo.
-- `montar.mjs`: cria ou atualiza tudo isso dentro do ChatbotX. Pode ser rodado de novo: atualiza em vez de duplicar. Mudanças feitas à mão nos três fluxos do escritório são substituídas.
+- `montar.mjs`: cria ou atualiza tudo isso dentro do ChatbotX. Pode ser rodado de novo: atualiza em vez de duplicar. Mudanças feitas à mão nos fluxos do escritório e na IA são substituídas.
 - `instalacao/`: liga o sistema em um servidor, com HTTPS, senhas próprias e cópia de segurança.
 
 ## O que é preciso
@@ -33,6 +33,50 @@ CHATBOTX_URL=https://atendimento.bessaadvocacia.com.br CHATBOTX_TOKEN=... node .
 
 5. Teste por um chat do site (webchat) antes de conectar o WhatsApp.
 
+## Robô com IA (Gemini)
+
+A IA fica só na recepção: responde sobre horário, endereço e áreas, e percebe se a pessoa tem um caso novo, já é cliente ou quer falar com alguém. As perguntas do caso (nome, assunto, prazo e resumo) são fixas, e as respostas não vão para o Gemini. Ela é instruída a não dar opinião jurídica.
+
+Para ligar:
+
+1. Crie uma chave **paga** do Gemini. Na gratuita, o Google pode usar o conteúdo das conversas.
+2. No ChatbotX, abra as integrações de IA, escolha Gemini e cole a chave lá. Ela não vai em nenhum arquivo daqui.
+3. Rode `montar.mjs` de novo. No fim, ele diz se a IA ficou ligada.
+
+Para desligar, mude `ia.ligada` para `false` em `escritorio.json` e rode de novo. Sem a IA, ou se o Gemini falhar, o menu com botões atende.
+
+O que saber:
+
+- O que a pessoa escreve por conta própria, fora das perguntas, vai para o Gemini. Isso inclui a primeira mensagem, mesmo que ela já conte o caso.
+- Depois da triagem, ou quando alguém da equipe assume, o robô para por 7 dias naquela conversa.
+- Depois de uma conversa com a equipe, espere 12 horas para religar o robô à mão. Antes disso, a IA pode ler essas mensagens.
+
+## Mesmo número no celular do escritório
+
+Quando alguém responde pelo aplicativo do celular, o robô para por 7 dias naquela conversa (`BOT_PAUSE_DAYS_AFTER_APP_REPLY`, em `app.env`). Desligue no aplicativo as mensagens automáticas de saudação e de ausência: para o sistema, elas parecem uma resposta da equipe e param o robô.
+
+Usar o número nos dois lugares exige uma empresa parceira da Meta. Essa ligação ainda não está feita.
+
+**Atenção:** esta pausa e o limite de 12 horas foram feitos neste repositório e não existem nas imagens 2.4.0, que são o padrão da instalação. Para tê-los:
+
+1. Ligue o GitHub Actions no repositório e, depois, junte o pull request à `main`.
+2. Espere o fluxo "Release" publicar as imagens em `ghcr.io/ricardomrqs`.
+3. No `.env` da instalação, use `IMAGENS=ghcr.io/ricardomrqs` e `VERSAO=main`, e rode `./instalar.sh`.
+
+Não ligue a IA nem o número do celular antes disso.
+
+## Ligação com o CRM
+
+Com o CRM no ar, crie a chave nele (Configurações, "Ligação com o WhatsApp") e rode a montagem com mais duas variáveis:
+
+```bash
+CRM_URL=https://... CRM_CHAVE=... CHATBOTX_URL=... CHATBOTX_TOKEN=... node ../montar.mjs
+```
+
+Cada triagem passa a virar uma ficha no CRM. Se ele não responder, o caso novo vira cartão no quadro do ChatbotX, e o pedido de cliente fica anotado no contato. Use as duas variáveis sempre que rodar a montagem: sem elas, a ligação é desfeita.
+
+O endereço do CRM precisa ser público e com HTTPS, mesmo no mesmo servidor. Nesse caso, ponha a configuração do Caddy do CRM em `instalacao/extra/crm.caddy` e rode `docker compose restart caddy`. A chave fica guardada dentro do fluxo, visível para quem pode editar fluxos.
+
 ## Cópia de segurança
 
 `./backup.sh` guarda banco, documentos e senhas na pasta `backups`, por 14 dias. Para rodar todo dia às 3h (hora do servidor), use `crontab -e`:
@@ -61,6 +105,8 @@ Os arquivos trocados nas conversas ficam no servidor do escritório, mas o Chatb
 ## O que já foi testado
 
 - Fluxos, etiquetas, quadro e palavras-chave, em conversas simuladas pelo webchat, com o ChatbotX rodando do código-fonte.
+- IA da recepção, com um Gemini de mentira: horário, caso novo, cliente, pedir uma pessoa, falha do Gemini, e as respostas da triagem fora dos pedidos enviados.
+- Envio da ficha ao CRM, com o CRM rodando ao lado: caso novo, cliente e CRM fora do ar.
 - Banco, arquivos, HTTPS, permissões, backup e restauração do banco, com os contêineres desta pasta.
 
-Ainda não foi testado: os contêineres do ChatbotX 2.4.0, o envio de e-mail real e o WhatsApp de verdade.
+Ainda não foi testado: os contêineres do ChatbotX (2.4.0 ou feitos deste repositório), o envio de e-mail real, o Gemini real, o WhatsApp de verdade e a pausa pelo celular em uma conversa real (só em testes do código).
