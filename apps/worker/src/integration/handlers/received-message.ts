@@ -2086,6 +2086,14 @@ const DAY_MS = 24 * 60 * 60 * 1000
  * answer the customer. Swallows failures, because the message is already stored
  * and a retry would see a duplicate and never get here.
  */
+const collapseSpaces = (text: string) => text.trim().replace(/\s+/g, " ")
+
+const isAutomaticAppReply = (text: string | null | undefined): boolean =>
+  Boolean(text?.trim()) &&
+  env.BOT_PAUSE_IGNORED_APP_REPLIES.split("|")
+    .map(collapseSpaces)
+    .includes(collapseSpaces(text ?? ""))
+
 const pauseBotAfterAppReply = async (props: {
   inbox: InboxModel
   conversation: ConversationModel
@@ -2098,7 +2106,8 @@ const pauseBotAfterAppReply = async (props: {
     !days ||
     props.echoOrigin !== echoOrigins.enum.firstParty ||
     props.incomingMessage.messageType !== messageTypes.enum.outgoing ||
-    conversationKindOfSource(conversation.sourceId) !== "direct"
+    conversationKindOfSource(conversation.sourceId) !== "direct" ||
+    isAutomaticAppReply(props.incomingMessage.text)
   ) {
     return
   }

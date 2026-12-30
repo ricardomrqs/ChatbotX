@@ -140,6 +140,9 @@ export const env = createEnv({
       .min(0)
       .max(365)
       .default(0),
+    // The app's own greeting and away messages, separated by "|". They reach us
+    // as if a person had answered, so a reply with exactly this text never pauses.
+    BOT_PAUSE_IGNORED_APP_REPLIES: z.string().default(""),
     // Every outbound send (comment replies, flow steps, broadcasts, inbox
     // messages) shares the `chat` queue, so its parallelism caps how fast any
     // of them leave. Defaults to the shared worker default.

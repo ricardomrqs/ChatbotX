@@ -173,7 +173,10 @@ const {
       archivedAt: null,
     }),
     mockSetBotEnabledByIds: vi.fn().mockResolvedValue([]),
-    mockEnv: { BOT_PAUSE_DAYS_AFTER_APP_REPLY: 0 },
+    mockEnv: {
+      BOT_PAUSE_DAYS_AFTER_APP_REPLY: 0,
+      BOT_PAUSE_IGNORED_APP_REPLIES: "",
+    },
     mockAppointmentCancelByToken: vi.fn().mockResolvedValue({
       cancellable: true,
     }),
@@ -2561,6 +2564,19 @@ describe("receiveMessage — message repository branch", () => {
     ])("does not pause for %s", async (_name, extra, conversation, isNew) => {
       await receiveEcho(extra, conversation, isNew)
       expect(mockSetBotEnabledByIds).not.toHaveBeenCalled()
+    })
+
+    test.each([
+      ["the away message", "Aviso automático.\nVoltamos às 9h.", 0],
+      ["a person's reply", "Voltamos às 9h.", 1],
+    ])("handles %s with ignored texts set", async (_name, text, calls) => {
+      mockEnv.BOT_PAUSE_IGNORED_APP_REPLIES =
+        "Olá!|Aviso automático. Voltamos às 9h."
+      await receiveEcho({
+        message: { ...baseIncomingMessage, messageType: "outgoing", text },
+      })
+      mockEnv.BOT_PAUSE_IGNORED_APP_REPLIES = ""
+      expect(mockSetBotEnabledByIds).toHaveBeenCalledTimes(calls)
     })
 
     test("does not pause for a customer's message", async () => {
