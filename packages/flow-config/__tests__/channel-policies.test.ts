@@ -60,13 +60,7 @@ const MEDIA_SUPPORT_BY_CHANNEL = {
     "unsupported",
   ],
   webchat: ["full", "full", "full", "full", "full"],
-  whatsapp: [
-    "full",
-    "unsupported",
-    "unsupported",
-    "unsupported",
-    "unsupported",
-  ],
+  whatsapp: ["full", "full", "unsupported", "unsupported", "unsupported"],
   zalo: ["full", "unsupported", "unsupported", "noButtons", "full"],
   // Video and audio go out as files; nothing carries buttons.
   zaloPersonal: ["noButtons", "noButtons", "noButtons", "noButtons", "full"],

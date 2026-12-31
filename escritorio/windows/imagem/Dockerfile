@@ -6,7 +6,7 @@ RUN mkdir /modelo && tar xjf /m.tbz -C /modelo --strip-components=1 && rm -rf /m
 
 FROM node:24.24.0-trixie-slim
 ENV NODE_ENV=production
-COPY --from=mwader/static-ffmpeg:8.0.1@sha256:252705ff88532fa338e7065c21792756552f8fe7c212f84bc503d3c340689594 /ffmpeg /usr/local/bin/ffmpeg
+COPY --from=mwader/static-ffmpeg:8.0.1@sha256:252705ff88532fa338e7065c21792756552f8fe7c212f84bc503d3c340689594 /ffmpeg /ffprobe /usr/local/bin/
 COPY --from=modelo /modelo /modelo
 # ADD abre o pacote sozinho.
 ADD --chown=node:node app.tar.gz /app/

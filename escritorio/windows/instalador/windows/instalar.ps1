@@ -1,6 +1,6 @@
 ﻿# Instala ou atualiza o robô do WhatsApp neste computador, com Docker Desktop.
 # Pode rodar de novo: as senhas, as conversas e a configuração são mantidas.
-param([switch]$TrocarSenha, [switch]$NovaPessoa, [string]$Destino, [switch]$SemAtalhos)
+param([switch]$TrocarSenha, [switch]$NovaPessoa, [switch]$Videos, [string]$Destino, [switch]$SemAtalhos)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $Origem = Split-Path -Parent $PSScriptRoot
@@ -150,7 +150,7 @@ function Copia-Programa {
   $certo = (Get-Content (Join-Path $programa 'app.sha256') -Raw).Trim()
   $marca = Join-Path $Destino 'app.sha256'
   New-Item -ItemType Directory -Force (Join-Path $Destino 'escritorio') | Out-Null
-  foreach ($f in 'Dockerfile', 'docker-compose.yml', 'Caddyfile', 'copiar.sh', 'escritorio/montar.mjs', 'escritorio/escritorio.json') {
+  foreach ($f in 'Dockerfile', 'docker-compose.yml', 'Caddyfile', 'copiar.sh', 'escritorio/montar.mjs', 'escritorio/videos.mjs', 'escritorio/escritorio.json') {
     Grava (Join-Path $Destino $f) ([IO.File]::ReadAllText((Join-Path $programa $f), $Utf8))
   }
   if ((Test-Path $marca) -and ((Get-Content $marca -Raw).Trim() -eq $certo) -and (Test-Path (Join-Path $Destino 'app.tar.gz'))) { return }
@@ -223,6 +223,58 @@ function Prepara-Conta($email, $senha) {
   return $linha.Substring(10) | ConvertFrom-Json
 }
 
+function Roda-No-Escritorio($conta, [string[]]$programa) {
+  return No-Robo (@('-e', 'CHATBOTX_URL=http://127.0.0.1:3123', '-e', "CHATBOTX_TOKEN=$($conta.token)", 'robo', 'node') + $programa)
+}
+
+# Preparar a conta troca a chave do robô; por isso o CRM recebe a nova logo em seguida.
+# Ele lê este arquivo, guarda a ligação e apaga o arquivo.
+function Entrega-Ligacao($conta) {
+  $crm = Join-Path (Split-Path -Parent $Origem) 'CRM Bessa Advocacia'
+  if (-not (Test-Path $crm)) { return }
+  $temporario = Join-Path $crm 'ligacao-robo.novo'
+  Grava $temporario (@{ url = $Endereco; token = $conta.token } | ConvertTo-Json -Compress)
+  Move-Item $temporario (Join-Path $crm 'ligacao-robo.json') -Force
+  Write-Host '  Ligação com o CRM entregue. Ele passa a usar em alguns minutos.'
+}
+
+# O vídeo mais novo de cada pasta vai para o robô. Pasta vazia mantém o que já estava lá.
+function Coloca-Videos {
+  $lugares = [ordered]@{ '1 Boas-vindas' = 'boasVindas'; '2 De longe' = 'deLonge'; '3 Não é golpe' = 'naoEGolpe'; '4 Como assinar' = 'comoAssinar' }
+  $pastaVideos = Join-Path $Origem 'Vídeos'
+  $separados = Join-Path $Destino 'videos'
+  if (Test-Path $separados) { Remove-Item $separados -Recurse -Force }
+  New-Item -ItemType Directory -Force $separados | Out-Null
+  try {
+    $achados = 0
+    foreach ($nome in $lugares.Keys) {
+      $pasta = Join-Path $pastaVideos $nome
+      New-Item -ItemType Directory -Force $pasta | Out-Null
+      $video = Get-ChildItem -LiteralPath $pasta -File | Where-Object { $_.Extension -match '^\.(mp4|mov|m4v|webm|3gp|mkv|avi)$' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+      if (-not $video) { continue }
+      Write-Host "  ${nome}: $($video.Name)"
+      Copy-Item -LiteralPath $video.FullName (Join-Path $separados ($lugares[$nome] + $video.Extension.ToLower()))
+      $achados++
+    }
+    if (-not $achados) {
+      if (-not $SemAtalhos) { Start-Process $pastaVideos }
+      throw 'Não achei nenhum vídeo. Coloque cada um na pasta dele, dentro de "Vídeos", e abra de novo.'
+    }
+    Passo 'Ligando o robô'
+    if ((Roda 'docker' @('compose', 'up', '-d', '--wait', '--wait-timeout', '600') -Quieto) -ne 0) { throw 'O robô não ligou. Me mande uma foto desta janela no chat.' }
+    Passo 'Ajustando os vídeos para o WhatsApp (pode levar alguns minutos)'
+    if ((Roda 'docker' @('compose', 'exec', '-T', 'robo', 'rm', '-rf', '/tmp/videos') -Quieto) -ne 0) { throw 'O robô não respondeu. Rode de novo em um minuto.' }
+    if ((Roda 'docker' @('compose', 'cp', 'videos', 'robo:/tmp/videos') -Quieto) -ne 0) { throw 'Não consegui copiar os vídeos para o robô.' }
+    $conta = Prepara-Conta $email $null
+    Entrega-Ligacao $conta
+    $saida = Roda-No-Escritorio $conta @('escritorio/videos.mjs', '/tmp/videos')
+    $saida -split "`n" | Where-Object { $_ -like 'VIDEO *' } | ForEach-Object { Write-Host "  $($_.Substring(6))" }
+    Passo 'Colocando os vídeos nas conversas'
+    [void](Roda-No-Escritorio $conta @('escritorio/montar.mjs'))
+    if ($saida -notmatch 'VIDEOS_FALHAS 0') { throw 'Algum vídeo não entrou; o motivo está acima. Os outros já estão no robô.' }
+  } finally { Remove-Item $separados -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
 function Cria-Atalho($nome, $url) {
   $s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) "$nome.url"))
   $s.TargetPath = $url
@@ -267,6 +319,16 @@ try {
     exit 0
   }
 
+  if ($Videos) {
+    if (-not $email) { throw 'O robô ainda não foi instalado.' }
+    if (-not (Test-Path (Join-Path $Destino 'escritorio/videos.mjs'))) { throw 'Abra primeiro "Instalar robô", para atualizar, e depois volte aqui.' }
+    Set-Location $Destino
+    Coloca-Videos
+    Write-Host ''
+    Write-Host 'Pronto. Os vídeos já entram nas próximas conversas. Veja no "Chat de teste do robô".' -ForegroundColor Green
+    exit 0
+  }
+
   $senha = $null
   if (-not $email) {
     Passo 'Seu acesso ao robô (fica só neste computador)'
@@ -296,7 +358,7 @@ try {
   Passo 'Montando o atendimento do escritório'
   $conta = Prepara-Conta $email $senha
   Grava $contaArquivo (@{ email = $email } | ConvertTo-Json -Compress)
-  [void](No-Robo @('-e', "CHATBOTX_URL=http://127.0.0.1:3123", '-e', "CHATBOTX_TOKEN=$($conta.token)", 'robo', 'node', 'escritorio/montar.mjs'))
+  [void](Roda-No-Escritorio $conta @('escritorio/montar.mjs'))
   $cabecalho = @{ Authorization = "Bearer $($conta.token)" }
   $chats = Invoke-RestMethod "$Endereco/api/v1/webchats?perPage=50" -Headers $cabecalho
   $chat = $chats.data | Where-Object { $_.name -eq 'Chat de teste' } | Select-Object -First 1
@@ -306,14 +368,7 @@ try {
   }
   $chatUrl = "$Endereco/webchat?workspaceId=$($conta.espaco)&webchatId=$($chat.id)"
 
-  # O CRM lê este arquivo, guarda a ligação e apaga o arquivo.
-  $crm = Join-Path (Split-Path -Parent $Origem) 'CRM Bessa Advocacia'
-  if (Test-Path $crm) {
-    $temporario = Join-Path $crm 'ligacao-robo.novo'
-    Grava $temporario (@{ url = $Endereco; token = $conta.token } | ConvertTo-Json -Compress)
-    Move-Item $temporario (Join-Path $crm 'ligacao-robo.json') -Force
-    Write-Host '  Ligação com o CRM entregue. Ele passa a usar em alguns minutos.'
-  }
+  Entrega-Ligacao $conta
 
   if (-not $SemAtalhos) {
     Cria-Atalho 'Robô do WhatsApp' "$Endereco/"

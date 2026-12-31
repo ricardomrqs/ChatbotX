@@ -1,5 +1,6 @@
 import {
   conversationMemberScope,
+  getConversationDaySummary,
   getConversationOverview,
   workspaceMemberService,
 } from "@chatbotx.io/business"
@@ -13,7 +14,7 @@ import {
   conversationOverviewRequest,
 } from "@/features/conversations/schema/overview"
 import type { ListConversationsResponse } from "@/features/conversations/schema/resource"
-import { OfficeHome } from "@/features/office-shell/office-home"
+import { HOME_DAYS, OfficeHome } from "@/features/office-shell/office-home"
 import { requireContactsAccess } from "@/lib/auth/require-workspace-permission"
 import { getCurrentUserAndTargetWorkspace } from "@/lib/auth/utils"
 import { conversationScopeForCaller } from "@/lib/public-api/member-scope"
@@ -43,7 +44,7 @@ export default async function HomePage({
   searchParams,
 }: {
   params: Promise<{ workspaceId: string }>
-  searchParams: Promise<{ days?: string | string[] }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const workspaceId = getIdFromParams(await params, "workspaceId")
   if (!workspaceId) {
@@ -52,8 +53,10 @@ export default async function HomePage({
   if (!env.OFFICE_INBOX) {
     return redirect(`/space/${workspaceId}`)
   }
+  const search = await searchParams
+  const day = HOME_DAYS.find((option) => option === search.day) ?? "today"
   // An unusable `days` in the address falls back to the usual period.
-  const period = conversationOverviewRequest.safeParse(await searchParams)
+  const period = conversationOverviewRequest.safeParse(search)
   const days = period.success
     ? period.data.days
     : CONVERSATION_OVERVIEW_DEFAULT_DAYS
@@ -69,8 +72,14 @@ export default async function HomePage({
     member: targetWorkspaceMember,
     user,
   })
-  const [t, overview, waiting, memberIds] = await Promise.all([
+  const [t, daySummary, overview, waiting, memberIds] = await Promise.all([
     getTranslations("officeShell"),
+    getConversationDaySummary({
+      workspaceId,
+      timezone: targetWorkspace.timezone,
+      day,
+      scope,
+    }),
     getConversationOverview({
       workspaceId,
       days,
@@ -101,6 +110,8 @@ export default async function HomePage({
 
   return (
     <OfficeHome
+      day={day}
+      daySummary={daySummary}
       greeting={greeting}
       memberIds={memberIds}
       overview={overview}

@@ -573,6 +573,50 @@
     "fim": "Certo! Quando precisar, é só escrever por aqui.",
     "semTexto": "Vou passar a sua pergunta para a equipe."
   },
+  "videos": {
+    "boasVindas": {
+      "nome": "Boas-vindas",
+      "legenda": "Um recado rápido do escritório antes das perguntas."
+    },
+    "deLonge": {
+      "nome": "De longe",
+      "legenda": "Veja como funciona o atendimento por vídeo."
+    },
+    "naoEGolpe": {
+      "nome": "Não é golpe",
+      "legenda": "Veja como confirmar que você está falando com a Bessa Advocacia. O endereço e o telefone estão no site: https://www.bessaadvocacia.com.br",
+      "palavras": [
+        "isso é golpe",
+        "isso é golpe?",
+        "isso e golpe",
+        "isso e golpe?",
+        "é golpe?",
+        "e golpe?",
+        "não é golpe?",
+        "nao e golpe?",
+        "como sei que não é golpe",
+        "como sei que não é golpe?",
+        "como sei que nao e golpe",
+        "como sei que nao e golpe?"
+      ]
+    },
+    "comoAssinar": {
+      "nome": "Como assinar",
+      "legenda": "Veja o passo a passo para assinar os documentos. Leia tudo antes e, se tiver dúvida, pergunte por aqui.",
+      "palavras": [
+        "como assinar",
+        "como assinar?",
+        "como assino",
+        "como assino?",
+        "como eu assino",
+        "como eu assino?",
+        "como faço para assinar",
+        "como faço para assinar?",
+        "como faco para assinar",
+        "como faco para assinar?"
+      ]
+    }
+  },
   "origens": {
     "canais": [
       {

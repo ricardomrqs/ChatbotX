@@ -11,7 +11,10 @@ import Link from "next/link"
 import { getFormatter, getTranslations } from "next-intl/server"
 import type { ReactNode } from "react"
 import { contactDisplayName } from "@/features/contacts/lib/contact-display-name"
-import type { ConversationOverviewResource } from "@/features/conversations/schema/overview"
+import type {
+  ConversationDaySummaryResource,
+  ConversationOverviewResource,
+} from "@/features/conversations/schema/overview"
 import type { ListConversationItemResource } from "@/features/conversations/schema/resource"
 import {
   inboxUrlOfState,
@@ -25,6 +28,8 @@ import { progressOf } from "./lib/progress-tags"
 const CARD = "rounded-xl border bg-card shadow-xs"
 const MAX_BARS = 6
 const PERIODS = [7, 30, 90] as const
+export const HOME_DAYS = ["today", "yesterday"] as const
+export type HomeDay = (typeof HOME_DAYS)[number]
 const HOME_STATES = [
   { labelKey: "waitingTitle", state: "waiting" },
   { labelKey: "withRobot", state: "bot" },
@@ -36,12 +41,16 @@ const HOME_STATES = [
 
 /** The office's first screen: what waits for someone, and who has been arriving. */
 export async function OfficeHome({
+  day,
+  daySummary,
   greeting,
   memberIds,
   overview,
   waiting,
   workspaceId,
 }: {
+  day: HomeDay
+  daySummary: ConversationDaySummaryResource
   greeting: ReactNode
   memberIds: readonly string[]
   overview: ConversationOverviewResource
@@ -92,7 +101,18 @@ export async function OfficeHome({
         />
       </div>
 
-      <ProgressSection overview={overview} workspaceId={workspaceId} />
+      <DaySection
+        day={day}
+        days={days}
+        summary={daySummary}
+        workspaceId={workspaceId}
+      />
+
+      <ProgressSection
+        day={day}
+        overview={overview}
+        workspaceId={workspaceId}
+      />
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section className={CARD}>
@@ -145,11 +165,123 @@ export async function OfficeHome({
   )
 }
 
+/** A card's title with links that choose what the card shows. */
+function ChoiceHeader({
+  label,
+  options,
+  title,
+}: {
+  label: string
+  options: readonly { href: string; isCurrent: boolean; label: string }[]
+  title: string
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-b px-5 py-3.5">
+      <h2 className="min-w-60 flex-1 font-bold text-lg">{title}</h2>
+      <nav aria-label={label} className="flex gap-1">
+        {options.map((option) => (
+          <Link
+            aria-current={option.isCurrent ? "true" : undefined}
+            className={buttonVariants({
+              size: "sm",
+              variant: option.isCurrent ? "secondary" : "ghost",
+            })}
+            href={option.href}
+            key={option.href}
+            scroll={false}
+          >
+            {option.label}
+          </Link>
+        ))}
+      </nav>
+    </div>
+  )
+}
+
+/** Who arrived on one day, from where, and what entered each board. */
+async function DaySection({
+  day,
+  days,
+  summary: { date, newContacts, pipelines, tags },
+  workspaceId,
+}: {
+  day: HomeDay
+  days: number
+  summary: ConversationDaySummaryResource
+  workspaceId: string
+}) {
+  const [t, format] = await Promise.all([
+    getTranslations("officeShell"),
+    getFormatter(),
+  ])
+  const { origins } = splitOriginTags(tags)
+  const figures = [
+    {
+      href: `/space/${workspaceId}/contacts`,
+      key: "contacts",
+      label: t("dayContacts"),
+      value: newContacts,
+    },
+    ...pipelines.map(({ id, items, name }) => ({
+      href: `/space/${workspaceId}/pipelines/${id}`,
+      key: id,
+      label: name,
+      value: items,
+    })),
+  ]
+  return (
+    <section className={CARD}>
+      <ChoiceHeader
+        label={t("day")}
+        options={HOME_DAYS.map((option) => ({
+          href: `/space/${workspaceId}/home?days=${days}&day=${option}`,
+          isCurrent: option === day,
+          label: t(option),
+        }))}
+        title={t("dayTitle")}
+      />
+      <ul className="grid grid-cols-2 gap-x-6 gap-y-4 px-5 py-4 lg:grid-cols-4">
+        {figures.map(({ href, key, label, value }) => (
+          <li key={key}>
+            <Link
+              className="block rounded-sm outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+              href={href}
+            >
+              <span className="block font-bold text-2xl tabular-nums">
+                {value}
+              </span>
+              <span className="block text-muted-foreground text-sm">
+                {label}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <p className="border-t px-5 py-3 text-muted-foreground text-sm">
+        {format.dateTime(new Date(`${date}T12:00:00Z`), {
+          dateStyle: "full",
+          timeZone: "UTC",
+        })}
+        {". "}
+        {origins.length > 0
+          ? t("dayOrigins", {
+              origins: format.list(
+                origins.map(({ contacts, name }) => `${name} (${contacts})`),
+              ),
+            })
+          : t("dayNoOrigins")}
+      </p>
+    </section>
+  )
+}
+
 /** From the first message to a registered case, in the chosen period. */
 async function ProgressSection({
+  day,
   overview: { counts, days, tags },
   workspaceId,
 }: {
+  day: HomeDay
   overview: ConversationOverviewResource
   workspaceId: string
 }) {
@@ -175,27 +307,15 @@ async function ProgressSection({
   ]
   return (
     <section className={CARD}>
-      <div className="flex flex-wrap items-center gap-3 border-b px-5 py-3.5">
-        <h2 className="min-w-60 flex-1 font-bold text-lg">
-          {t("progressTitle")}
-        </h2>
-        <nav aria-label={t("period")} className="flex gap-1">
-          {PERIODS.map((period) => (
-            <Link
-              aria-current={period === days ? "true" : undefined}
-              className={buttonVariants({
-                size: "sm",
-                variant: period === days ? "secondary" : "ghost",
-              })}
-              href={`/space/${workspaceId}/home?days=${period}`}
-              key={period}
-              scroll={false}
-            >
-              {t("periodDays", { days: period })}
-            </Link>
-          ))}
-        </nav>
-      </div>
+      <ChoiceHeader
+        label={t("period")}
+        options={PERIODS.map((period) => ({
+          href: `/space/${workspaceId}/home?days=${period}&day=${day}`,
+          isCurrent: period === days,
+          label: t("periodDays", { days: period }),
+        }))}
+        title={t("progressTitle")}
+      />
       <dl className="grid grid-cols-2 gap-x-6 gap-y-5 px-5 py-4 lg:grid-cols-4">
         {steps.map(({ label, tagId, value }) => {
           const share =

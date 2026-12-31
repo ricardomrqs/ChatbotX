@@ -20821,7 +20821,14 @@
     "progressNote": "Signed contracts by channel appear in the CRM.",
     "period": "Period",
     "periodDays": "{days} days",
-    "see": "See"
+    "see": "See",
+    "day": "Day",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "dayTitle": "Day summary",
+    "dayContacts": "New contacts",
+    "dayOrigins": "Where they came from: {origins}.",
+    "dayNoOrigins": "No new contact with a known origin."
   },
   "scheduledMessages": {
     "title": "Scheduled messages",

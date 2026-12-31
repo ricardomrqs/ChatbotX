@@ -19,6 +19,11 @@ O reconhecimento usa o modelo Parakeet TDT 0.6b v3, da NVIDIA (licença CC BY 4.
 
 O seu número do WhatsApp ainda NÃO está ligado. Isso depende da empresa parceira.
 
+Vídeos curtos: coloque cada vídeo na pasta dele, dentro de "Vídeos", e dê dois
+cliques em "Colocar vídeos no robô". Pode ser gravado no celular, com até 3
+minutos. Para trocar, coloque o novo na mesma pasta e abra de novo: vale o mais
+recente. Sem vídeo, o robô atende normalmente, só com texto.
+
 Esqueceu a senha? Dê dois cliques em "Trocar senha do robô".
 
 Cópias de segurança: uma por dia da semana, na pasta

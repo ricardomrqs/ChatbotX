@@ -31,6 +31,7 @@ const { sendFlowStep } = await import(
 const FLOW_ID = "1000000000001"
 const FLOW_VERSION_ID = "1000000000002"
 const PHONE_NUMBER_ID = "pn-1"
+const VIDEO_URL = "https://example.com/clip.mp4"
 const IMAGE_URL = "https://example.com/photo.png"
 
 const ctx = {
@@ -70,6 +71,15 @@ const sendImageStep = (buttons: ReturnType<typeof makeButton>[]) =>
     stepType: "sendImage",
     mode: "file",
     url: IMAGE_URL,
+    buttons,
+  })
+
+const sendVideoStep = (buttons: ReturnType<typeof makeButton>[]) =>
+  sendStep({
+    id: "video-1",
+    stepType: "sendVideo",
+    mode: "file",
+    url: VIDEO_URL,
     buttons,
   })
 
@@ -122,6 +132,22 @@ describe("whatsapp reply button selection", () => {
       "Button 11",
     ])
     expect(mockLogger.warn).not.toHaveBeenCalled()
+  })
+
+  test("sends a video step as a video message", async () => {
+    await sendVideoStep([])
+
+    expect(mockSendMessage).toHaveBeenCalledTimes(1)
+    expect(lastMessage()).toMatchObject({ _type: "video", link: VIDEO_URL })
+  })
+
+  test("puts a video step's buttons under the video", async () => {
+    await sendVideoStep(makeButtons(2))
+
+    expect(lastMessage()).toMatchObject({
+      type: "button",
+      header: { type: "video", video: { link: VIDEO_URL } },
+    })
   })
 
   test("sends an image step's photo separately once buttons need a list", async () => {

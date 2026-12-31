@@ -470,6 +470,7 @@ chatbotx conversations list                          # [--botCategory --assigned
                                                      # --contactFilter is the JSON of the criteria object; invalid JSON is rejected (422)
                                                      # --status and --sort are deprecated: accepted and ignored
                                                      # --view compact drops ad attribution and thread-control metadata from contactInboxes (default full)
+chatbotx conversations day-summary                   # [--day today|yesterday|YYYY-MM-DD] contacts that arrived that day, their tags, and what entered each pipeline
 chatbotx conversations overview                      # [--days] open conversations by who answers, new contacts and their tags in the period (default 30 days)
 chatbotx conversations get <id>
 chatbotx conversations participants list <id>   # [--perPage --cursor] members who replied, newest first (see docs/inbox-participants.md)

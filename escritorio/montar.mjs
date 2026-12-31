@@ -167,6 +167,22 @@ const dadosDoc = await ensure("/pipelines", "name", "Dados para documentos", {
 })
 const etapaDados = (await api("GET", `/pipelines/${dadosDoc.id}`)).stages[0].id
 
+// ---------- vídeos curtos ----------
+// `videos.mjs` guarda cada um na biblioteca de mídia como "robo-LUGAR.mp4"; vale o mais novo.
+// Sem o vídeo, o fluxo segue como se o lugar não existisse.
+const videos = {}
+for (const lugar of Object.keys(e.videos)) {
+  const name = `robo-${lugar}.mp4`
+  const [atual] = (await list(`/media-library/files?filter=all&search=${name}`))
+    .filter((x) => x.name === name && x.status === "ready")
+    .sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? 1 : -1))
+  if (atual) {
+    videos[lugar] = atual.url
+  }
+}
+const porVideo = (lugar, proximo) =>
+  videos[lugar] ? `video:${lugar}` : proximo
+
 // ---------- peças dos fluxos ----------
 let seq = BigInt(Date.now()) * 1000n
 const SET = "O01" // operação "definir valor" do ChatbotX
@@ -249,6 +265,30 @@ function criarFluxo() {
         mapping: [],
         states: [ok, erro],
       })
+    },
+    // Quem liga para cá usa porVideo(lugar, proximo).
+    video(lugar, x, y, proximo) {
+      if (!videos[lugar]) {
+        return
+      }
+      const k = `video:${lugar}`
+      const { nome, legenda } = e.videos[lugar]
+      node(k, "sendMessage", `Vídeo: ${nome}`, x, y, {
+        beforeStep: canal(),
+        // Legenda dentro do vídeo não vale para todos os canais; por isso o texto vai antes.
+        steps: [
+          texto(legenda),
+          passo("sendVideo", {
+            mode: "file",
+            url: videos[lugar],
+            buttons: [],
+          }),
+        ],
+        quickReplies: [],
+      })
+      if (proximo) {
+        liga(k, id(k), proximo)
+      }
     },
     mensagem(k, name, x, y, text, proximo) {
       node(k, "sendMessage", name, x, y, {
@@ -571,6 +611,7 @@ function passarParaEquipe(f, x, y) {
 // entrada ou, sem repetir o nome, pela triagem. O CRM lê "Tipo de caso" e "Data do acidente"
 // em linhas próprias; as outras respostas vão no relato, que é sempre o último campo.
 const SEM_RESPOSTA = "-"
+const POR_VIDEO = "Por vídeo"
 async function fluxoDeAcidente(f) {
   const t = criarFluxo()
   const chave = (q) => q.chave ?? q.campo
@@ -582,8 +623,9 @@ async function fluxoDeAcidente(f) {
     -540,
     180,
     [t.guarda("Avaliar também", SEM_RESPOSTA)],
-    "nome",
+    porVideo("boasVindas", "nome"),
   )
+  t.video("boasVindas", -540, 360, "nome")
   t.pergunta(
     "nome",
     "Nome",
@@ -624,9 +666,14 @@ async function fluxoDeAcidente(f) {
       const opcoes = q.opcoes.map((o) => {
         const { opcao, valor, vai, etiqueta, avaliar } =
           typeof o === "string" ? { opcao: o } : o
+        const segue = vai ?? proximo
+        const deLonge = opcao === POR_VIDEO
+        if (deLonge) {
+          t.video("deLonge", x + 180, 360, segue)
+        }
         return [
           opcao,
-          vai ?? proximo,
+          deLonge ? porVideo("deLonge", segue) : segue,
           [
             t.guarda(q.campo, valor ?? opcao),
             ...(etiqueta ? [t.etiqueta(etiqueta)] : []),
@@ -776,6 +823,8 @@ function andamento(f, x, y, duvida, semTexto) {
 }
 
 function casoNovo(t) {
+  t.video("boasVindas", 180, 380, "nome")
+  t.video("deLonge", 1980, 380, "ficha")
   t.pergunta(
     "nome",
     "Nome",
@@ -853,7 +902,11 @@ function casoNovo(t) {
         "ficha",
         [t.guarda("Forma de atendimento", "No escritório")],
       ],
-      ["Por vídeo", "ficha", [t.guarda("Forma de atendimento", "Por vídeo")]],
+      [
+        POR_VIDEO,
+        porVideo("deLonge", "ficha"),
+        [t.guarda("Forma de atendimento", POR_VIDEO)],
+      ],
       ["Tanto faz", "ficha", [t.guarda("Forma de atendimento", "Tanto faz")]],
     ],
     "ficha",
@@ -997,7 +1050,7 @@ t.menu(
   [
     [
       "Primeiro contato",
-      "nome",
+      porVideo("boasVindas", "nome"),
       [t.etiqueta("Primeiro contato"), ...t.limpa()],
     ],
     ["Já sou cliente", "nomeCliente", [t.etiqueta("Cliente"), ...t.limpa()]],
@@ -1032,7 +1085,7 @@ const novo = await entradaPelaIA(
   e.textos.casoNovo,
   "Primeiro contato",
   casoNovo,
-  "nome",
+  porVideo("boasVindas", "nome"),
 )
 const cliente = await entradaPelaIA(
   "Já é cliente (pela IA)",
@@ -1057,6 +1110,34 @@ andamento(m, 0, 0, "horas", "passa")
 m.mensagem("passa", "Sem andamento", 360, 360, e.andamento.semTexto, "horas")
 encerrar(m, 1440, 360)
 const meuProcesso = await publicar("Andamento do meu processo", m)
+
+// ---------- vídeos que a pessoa pede ou a equipe manda pela caixa de entrada ----------
+const pedidosDeVideo = []
+for (const [lugar, { nome, palavras }] of Object.entries(e.videos)) {
+  if (!palavras) {
+    continue
+  }
+  const name = `Vídeo: ${nome}`
+  if (videos[lugar]) {
+    const f = criarFluxo()
+    f.video(lugar, 0, 0)
+    pedidosDeVideo.push([await publicar(name, f), "is", palavras])
+    continue
+  }
+  // O vídeo foi apagado da biblioteca: o fluxo e as palavras deixam de valer.
+  const antigo = (await list("/flows")).find((x) => x.name === name)
+  if (antigo) {
+    await api("PATCH", `/flows/${antigo.id}`, {
+      active: false,
+      enableInInbox: false,
+    })
+    for (const regra of await list("/keywords?type=inbound")) {
+      if (String(regra.flowId) === String(antigo.id)) {
+        await api("DELETE", `/keywords/${regra.id}?type=inbound`)
+      }
+    }
+  }
+}
 
 // ---------- quem chega por um anúncio ----------
 // O anúncio abre o WhatsApp com uma mensagem pronta ("Vim do Google e quero saber sobre ...").
@@ -1183,6 +1264,7 @@ for (const [flowId, operator, values] of [
   [pessoa, "contains", e.palavras.equipe],
   [meuProcesso, "contains", e.andamento.palavras],
   ...entradas,
+  ...pedidosDeVideo,
   ...e.acidentes.fluxos.map((f) => [
     acidentes[f.nome].flowId,
     "is",

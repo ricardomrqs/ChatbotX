@@ -49,8 +49,10 @@ const conversationService = {
 }
 
 const getConversationOverview = vi.fn()
+const getConversationDaySummary = vi.fn()
 
 vi.mock("@chatbotx.io/business", () => ({
+  getConversationDaySummary,
   getConversationOverview,
   reviewService: { findWithInboxByIds: vi.fn(async () => []) },
   AVATAR_HYDRATION_CHANNELS: new Set(["messenger", "instagram"]),
@@ -297,5 +299,41 @@ describe("conversations.getOverview", () => {
     findWorkspaceByTokenHash.mockResolvedValue(authResult(["broadcasts"]))
     await expect(read()).rejects.toThrow()
     expect(getConversationOverview).not.toHaveBeenCalled()
+  })
+})
+
+describe("conversations.getDaySummary", () => {
+  const summary = {
+    date: "2026-12-31",
+    newContacts: 2,
+    tags: [],
+    pipelines: [{ id: "9", name: "New cases", items: 1 }],
+  }
+  const read = (day: string) =>
+    call(
+      conversationsPublicRouter.getDaySummary,
+      { day },
+      {
+        context: {
+          headers: new Headers({ authorization: `Bearer ${TOKEN}` }),
+        } as never,
+      },
+    )
+
+  test("returns the day of the token's workspace", async () => {
+    findWorkspaceByTokenHash.mockResolvedValue(authResult(["inbox"]))
+    getConversationDaySummary.mockResolvedValue(summary)
+    await expect(read("yesterday")).resolves.toEqual(summary)
+    expect(getConversationDaySummary).toHaveBeenCalledWith(
+      expect.objectContaining({ workspaceId: "ws-1", day: "yesterday" }),
+    )
+    await expect(read("31/12/2026")).rejects.toThrow()
+  })
+
+  test("refuses a token without the scope", async () => {
+    getConversationDaySummary.mockClear()
+    findWorkspaceByTokenHash.mockResolvedValue(authResult(["broadcasts"]))
+    await expect(read("today")).rejects.toThrow()
+    expect(getConversationDaySummary).not.toHaveBeenCalled()
   })
 })

@@ -1,7 +1,18 @@
-import { and, db, eq, gte, isNull, type SQL, sql } from "../../client"
+import {
+  and,
+  db,
+  eq,
+  exists,
+  gte,
+  isNull,
+  lt,
+  type SQL,
+  sql,
+} from "../../client"
 import { contactModel } from "../../schema/contact"
 import { contactsToTagsModel } from "../../schema/contact-to-tag"
 import { conversationModel } from "../../schema/conversation"
+import { pipelineItemModel, pipelineModel } from "../../schema/pipeline"
 import { tagModel } from "../../schema/tag"
 
 export type ConversationOverviewCounts = {
@@ -23,19 +34,36 @@ export type ConversationOverviewTag = {
   contacts: number
 }
 
+export type ConversationDayPipeline = {
+  id: string
+  name: string
+  items: number
+}
+
 type OverviewInput = {
   workspaceId: string
   since: Date
+  /** End of the period, exclusive; now when absent. */
+  until?: Date
   /** The caller's conversation scope; `undefined` = the whole workspace. */
   scope?: SQL
 }
 
-const listed = ({ scope, workspaceId }: Omit<OverviewInput, "since">) =>
+const listed = ({
+  scope,
+  workspaceId,
+}: Omit<OverviewInput, "since" | "until">) =>
   and(
     eq(conversationModel.workspaceId, workspaceId),
     // As the inbox list does: a blocked contact is not work to be done.
     isNull(contactModel.blockedAt),
     scope,
+  )
+
+const startedIn = ({ since, until }: Pick<OverviewInput, "since" | "until">) =>
+  and(
+    gte(conversationModel.createdAt, since),
+    until && lt(conversationModel.createdAt, until),
   )
 
 /** Who answers the workspace's conversations, in one read. */
@@ -83,14 +111,55 @@ export async function countNewContactsByTag(
       eq(contactsToTagsModel.contactId, conversationModel.contactId),
     )
     .innerJoin(tagModel, eq(tagModel.id, contactsToTagsModel.tagId))
-    .where(
-      and(
-        listed(input),
-        gte(conversationModel.createdAt, input.since),
-        isNull(tagModel.deletedAt),
-      ),
-    )
+    .where(and(listed(input), startedIn(input), isNull(tagModel.deletedAt)))
     .groupBy(tagModel.id)
     .orderBy(sql`${contacts} DESC`, tagModel.name)
     .limit(input.limit)
+}
+
+/** Contacts whose conversation started in the period. */
+export async function countNewContacts(input: OverviewInput): Promise<number> {
+  const [row] = await db
+    .select({
+      contacts: sql<number>`cast(count(DISTINCT ${conversationModel.contactId}) as int)`,
+    })
+    .from(conversationModel)
+    .innerJoin(contactModel, eq(contactModel.id, conversationModel.contactId))
+    .where(and(listed(input), startedIn(input)))
+  return row?.contacts ?? 0
+}
+
+/** Every pipeline of the workspace with the items it received in the period. */
+export async function countNewItemsByPipeline(
+  input: OverviewInput,
+): Promise<ConversationDayPipeline[]> {
+  const visible = db
+    .select({ one: sql`1` })
+    .from(conversationModel)
+    .innerJoin(contactModel, eq(contactModel.id, conversationModel.contactId))
+    .where(
+      and(
+        listed(input),
+        eq(conversationModel.contactId, pipelineItemModel.contactId),
+      ),
+    )
+  return await db
+    .select({
+      id: pipelineModel.id,
+      name: pipelineModel.name,
+      items: sql<number>`cast(count(${pipelineItemModel.id}) as int)`,
+    })
+    .from(pipelineModel)
+    .leftJoin(
+      pipelineItemModel,
+      and(
+        eq(pipelineItemModel.pipelineId, pipelineModel.id),
+        gte(pipelineItemModel.createdAt, input.since),
+        input.until && lt(pipelineItemModel.createdAt, input.until),
+        exists(visible),
+      ),
+    )
+    .where(eq(pipelineModel.workspaceId, input.workspaceId))
+    .groupBy(pipelineModel.id)
+    .orderBy(pipelineModel.id)
 }

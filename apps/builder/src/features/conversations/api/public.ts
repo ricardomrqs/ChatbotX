@@ -1,6 +1,7 @@
 import {
   conversationMemberScope,
   conversationService,
+  getConversationDaySummary,
   getConversationOverview,
 } from "@chatbotx.io/business"
 import { ChatbotXException } from "@chatbotx.io/business/errors"
@@ -40,6 +41,8 @@ import {
 import { listConversationParticipants } from "../queries/list-participants.query"
 import { listWebsiteSources } from "../queries/list-website-sources.query"
 import {
+  conversationDaySummaryRequest,
+  conversationDaySummaryResponse,
   conversationOverviewRequest,
   conversationOverviewResponse,
 } from "../schema/overview"
@@ -288,6 +291,28 @@ export const conversationsPublicRouter = {
         await getConversationOverview({
           workspaceId: context.workspace.id,
           days: input.days,
+          scope: await conversationScopeForCaller(context),
+        }),
+    ),
+
+  getDaySummary: workspaceTokenAuthAPI
+    .route({
+      method: "GET",
+      path: "/v1/conversations/day-summary",
+      summary: "Get day summary",
+      description:
+        "Summarises one calendar day of the workspace: how many contacts arrived, the tags they carry (such as where they came from) and how many items entered each pipeline that day. Use `conversations.getOverview` for a period and for who answers the open conversations now.",
+      tags: ["Conversations"],
+    })
+    .input(conversationDaySummaryRequest)
+    .output(conversationDaySummaryResponse)
+    .errors(possibleErrorsOnFindingResource)
+    .handler(
+      async ({ context, input }) =>
+        await getConversationDaySummary({
+          workspaceId: context.workspace.id,
+          timezone: context.workspace.timezone,
+          day: input.day,
           scope: await conversationScopeForCaller(context),
         }),
     ),

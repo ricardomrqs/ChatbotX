@@ -1,0 +1,3 @@
+Coloque aqui o vídeo de boas-vindas.
+Ele entra antes da primeira pergunta, para quem escreve pela primeira vez.
+Depois, dê dois cliques em "Colocar vídeos no robô".

@@ -20821,7 +20821,14 @@
     "progressNote": "Os contratos fechados, por canal, aparecem no CRM.",
     "period": "Período",
     "periodDays": "{days} dias",
-    "see": "Ver"
+    "see": "Ver",
+    "day": "Dia",
+    "today": "Hoje",
+    "yesterday": "Ontem",
+    "dayTitle": "Resumo do dia",
+    "dayContacts": "Contatos novos",
+    "dayOrigins": "De onde vieram: {origins}.",
+    "dayNoOrigins": "Nenhum contato novo com origem registrada."
   },
   "scheduledMessages": {
     "title": "Mensagens agendadas",

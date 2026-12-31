@@ -19,6 +19,15 @@ export const conversationOverviewRequest = z.object({
 export const conversationOverviewPrivateRequest =
   conversationOverviewRequest.extend({ workspaceId: zodBigintAsString() })
 
+const newContactTags = z.array(
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    color: z.string().nullable(),
+    contacts: z.number().int(),
+  }),
+)
+
 export const conversationOverviewResponse = z.object({
   days: z.number().int(),
   counts: z.object({
@@ -37,18 +46,40 @@ export const conversationOverviewResponse = z.object({
       .int()
       .describe("Contacts whose conversation started in the period."),
   }),
-  tags: z
-    .array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        color: z.string().nullable(),
-        contacts: z.number().int(),
-      }),
-    )
-    .describe("Tags of the period's new contacts, most used first (up to 50)."),
+  tags: newContactTags.describe(
+    "Tags of the period's new contacts, most used first (up to 50).",
+  ),
 })
 
 export type ConversationOverviewResource = z.infer<
   typeof conversationOverviewResponse
+>
+
+export const conversationDaySummaryRequest = z.object({
+  day: z
+    .union([z.enum(["today", "yesterday"]), z.iso.date()])
+    .default("today")
+    .describe(
+      "The day to summarise: `today`, `yesterday` or a date (`YYYY-MM-DD`), in the workspace timezone.",
+    ),
+})
+
+export const conversationDaySummaryResponse = z.object({
+  date: z.string().describe("The day, `YYYY-MM-DD`."),
+  newContacts: z
+    .number()
+    .int()
+    .describe("Contacts whose conversation started that day."),
+  tags: newContactTags.describe(
+    "Tags those contacts carry now, most used first (up to 50).",
+  ),
+  pipelines: z
+    .array(
+      z.object({ id: z.string(), name: z.string(), items: z.number().int() }),
+    )
+    .describe("Every pipeline, with the items it received that day."),
+})
+
+export type ConversationDaySummaryResource = z.infer<
+  typeof conversationDaySummaryResponse
 >
