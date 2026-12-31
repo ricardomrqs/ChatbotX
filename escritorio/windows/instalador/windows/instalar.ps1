@@ -22,6 +22,20 @@ function Roda([string]$programa, [string[]]$argumentos, [switch]$Quieto) {
   } catch { return 1 } finally { $ErrorActionPreference = $antes }
 }
 
+# Roda uma parte demorada e mostra que ela continua andando.
+function Roda-Demorado([string]$programa, [string[]]$argumentos) {
+  $registro = Join-Path $Destino 'instalacao.log'
+  $p = Start-Process $programa -ArgumentList $argumentos -WorkingDirectory $Destino -NoNewWindow -PassThru -RedirectStandardOutput $registro -RedirectStandardError "$registro.erros"
+  [void]$p.Handle # sem isto, o PowerShell 5 perde o código de saída
+  $inicio = Get-Date
+  while (-not $p.WaitForExit(20000)) {
+    Write-Host ("  trabalhando há {0:0.0} min; pode demorar, deixe esta janela aberta" -f ((Get-Date) - $inicio).TotalMinutes)
+  }
+  $p.WaitForExit()
+  if ($p.ExitCode -ne 0) { Get-Content "$registro.erros" -Tail 15 -Encoding UTF8 | ForEach-Object { Write-Host "  $_" } }
+  return $p.ExitCode
+}
+
 # Roda um comando dentro do robô, com texto UTF-8 na entrada, e devolve a saída.
 function No-Robo([string[]]$comando, [string]$entrada = '') {
   $i = New-Object System.Diagnostics.ProcessStartInfo
@@ -246,9 +260,10 @@ try {
   Copia-Programa
   Set-Location $Destino
 
-  Passo 'Ligando o robô (na primeira vez baixa cerca de 2 GB e leva alguns minutos)'
-  if ((Roda 'docker' @('compose', '--progress', 'quiet', 'pull', '--ignore-buildable', '--quiet')) -ne 0) { throw 'Não consegui baixar os programas. Confira a internet e rode de novo.' }
-  if ((Roda 'docker' @('compose', '--progress', 'quiet', 'up', '-d', '--build', '--wait', '--wait-timeout', '900')) -ne 0) {
+  Passo 'Baixando os programas do robô (na primeira vez são cerca de 2 GB; em internet lenta, pode passar de meia hora)'
+  if ((Roda-Demorado 'docker' @('compose', 'pull', '--ignore-buildable')) -ne 0) { throw 'Não consegui baixar os programas. Confira a internet e rode de novo.' }
+  Passo 'Montando o robô (na primeira vez, é a parte mais demorada)'
+  if ((Roda-Demorado 'docker' @('compose', '--progress', 'plain', 'up', '-d', '--build', '--wait', '--wait-timeout', '900')) -ne 0) {
     [void](Roda 'docker' @('compose', 'logs', '--tail', '30', 'robo'))
     throw 'O robô não ligou. Me mande uma foto desta janela no chat.'
   }
