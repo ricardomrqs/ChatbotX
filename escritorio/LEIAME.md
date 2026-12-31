@@ -111,6 +111,15 @@ Quando o escritório aceitar o caso, abra a conversa e inicie o fluxo "Dados par
 
 As respostas viram um cartão no quadro "Dados para documentos", de onde o CRM busca. Elas não vão para o Gemini. O robô não confere se o CPF existe.
 
+## Acidentes: auxílio-acidente e indenização
+
+São dois fluxos, com as perguntas em `escritorio.json` (`acidentes`). A pessoa chega a eles por "Acidente", no menu de assunto, ou escrevendo uma das `palavras` exatas, como "quero saber sobre auxílio-acidente", que serve de mensagem pronta em anúncio. Também dá para iniciar pela caixa de entrada.
+
+- O robô só coleta: não diz se há direito.
+- O cartão vai para "Novos casos" com as linhas "Tipo de caso" e "Data do acidente"; as outras respostas ficam no relato. `-` quer dizer não perguntado ou sem resposta.
+- "Avaliar também" aponta quem pode ter o outro caso, sem repetir as perguntas.
+- Quem para de responder por 12 horas (`horasSemResposta`) entra no quadro com o que já respondeu, e "Respondeu tudo: Não".
+
 ## Cópia de segurança
 
 `./backup.sh` guarda banco, documentos e senhas na pasta `backups`, por 14 dias. Para rodar todo dia às 3h (hora do servidor), use `crontab -e`:

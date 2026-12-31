@@ -60,5 +60,7 @@ tar -C "$APP" --sort=name --owner=0 --group=0 \
 sha256sum "$SAIDA/app.tar.gz" | cut -d' ' -f1 >"$P/programa/app.sha256"
 split -b 20M -d -a 2 "$SAIDA/app.tar.gz" "$P/programa/app.tar.gz."
 cp "$W"/imagem/{Dockerfile,docker-compose.yml,Caddyfile,copiar.sh} "$P/programa/"
+mkdir "$P/programa/escritorio"
+cp escritorio/{montar.mjs,escritorio.json} "$P/programa/escritorio/"
 cp -r "$W/instalador/." "$P/"
 du -sh "$APP" "$P"

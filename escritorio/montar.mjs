@@ -71,6 +71,21 @@ const horario = await ensure("/working-hours", "name", "Atendimento", {
 })
 await api("PATCH", `/working-hours/${horario.id}`, { intervals })
 
+// Os campos das perguntas de acidente que a triagem comum ainda não tem.
+const CAMPOS_COMUNS = [
+  "Resumo do caso",
+  "Prazo ou audiência",
+  "Forma de atendimento",
+]
+const CAMPOS_DE_ACIDENTE = [
+  ...new Set([
+    ...e.acidentes.fluxos.flatMap((f) =>
+      f.perguntas.flatMap((q) => q.campo ?? []),
+    ),
+    "Avaliar também",
+    "Respondeu tudo",
+  ]),
+].filter((nome) => !CAMPOS_COMUNS.includes(nome))
 const campo = {}
 for (const [name, type] of [
   ["Nome completo", "shortText"],
@@ -86,6 +101,7 @@ for (const [name, type] of [
   ["Endereço", "longText"],
   ["E-mail", "shortText"],
   ["Dados conferidos", "shortText"],
+  ...CAMPOS_DE_ACIDENTE.map((nome) => [nome, "longText"]),
 ]) {
   campo[name] = (await ensure("/custom-fields", "name", name, { type })).id
 }
@@ -93,6 +109,7 @@ for (const [name, color] of [
   ["Urgente", "#dc2626"],
   ["Cliente", "#15803d"],
   ["Primeiro contato", "#1d4ed8"],
+  ...e.acidentes.fluxos.map((f) => [f.nome, "#6b7280"]),
   ...e.areas.map((a) => [a.etiqueta, "#6b7280"]),
 ]) {
   await ensure("/tags", "name", name, { color })
@@ -177,6 +194,7 @@ function criarFluxo() {
   return {
     nodes,
     edges,
+    id,
     passo,
     texto,
     etiqueta: (...tags) => passo("addContactTag", { tags }),
@@ -233,8 +251,19 @@ function criarFluxo() {
       }
     },
     // Quem escreve em vez de tocar recebe as opções mais uma vez; se escrever de novo, vai para a equipe.
-    menu(k, name, x, y, text, opcoes, desiste) {
+    // Com `horas`, quem para de responder também segue para `desiste`, depois desse tempo.
+    // Uma opção pode levar a um passo de outro fluxo: { flowId, nodeId }.
+    menu(k, name, x, y, text, opcoes, desiste, horas) {
       const quickReplies = opcoes.map(([label, para, steps = []]) => {
+        if (para.flowId) {
+          return {
+            id: novoId(),
+            label,
+            buttonType: "startExternalNode",
+            beforeStep: passo("startExternalNode", para),
+            steps,
+          }
+        }
         const b = {
           id: novoId(),
           label,
@@ -253,18 +282,24 @@ function criarFluxo() {
         target: { buttonType: "startAnotherNode", beforeStep: irPara(desiste) },
       }
       liga(k, retry.id, desiste)
+      const followUp = {
+        id: novoId(),
+        enabled: Boolean(horas),
+        duration: horas ?? 1,
+        unit: "hours",
+        target: horas
+          ? { buttonType: "startAnotherNode", beforeStep: irPara(desiste) }
+          : null,
+      }
+      if (horas) {
+        liga(k, followUp.id, desiste)
+      }
       node(k, "sendMessage", name, x, y, {
         beforeStep: canal(),
         steps: [texto(text)],
         quickReplies,
         quickReplySettings: {
-          followUp: {
-            id: novoId(),
-            enabled: false,
-            duration: 1,
-            unit: "days",
-            target: null,
-          },
+          followUp,
           retry,
         },
       })
@@ -413,7 +448,148 @@ function passarParaEquipe(f, x, y) {
   ])
 }
 
+// ---------- acidentes: auxílio-acidente e indenização ----------
+// As perguntas estão em escritorio.json. Cada fluxo começa pela palavra-chave, pela caixa de
+// entrada ou, sem repetir o nome, pela triagem. O CRM lê "Tipo de caso" e "Data do acidente"
+// em linhas próprias; as outras respostas vão no relato, que é sempre o último campo.
+const SEM_RESPOSTA = "-"
+async function fluxoDeAcidente(f) {
+  const t = criarFluxo()
+  const horas = e.acidentes.horasSemResposta
+  const chave = (q) => q.chave ?? q.campo
+  const campos = [...new Set(f.perguntas.flatMap((q) => q.campo ?? []))]
+  t.mensagem("aviso", "Aviso", -720, 0, e.textos.casoNovo, "limpa")
+  t.acao(
+    "limpa",
+    "Limpar a marca",
+    -540,
+    180,
+    [t.guarda("Avaliar também", SEM_RESPOSTA)],
+    "nome",
+  )
+  t.pergunta(
+    "nome",
+    "Nome",
+    -360,
+    0,
+    "Para começar, qual é o seu nome completo?",
+    "Nome completo",
+    "Pode escrever o seu nome, por favor?",
+    "comeco",
+  )
+  t.acao(
+    "comeco",
+    "Começar a ficha",
+    0,
+    0,
+    [
+      t.etiqueta("Primeiro contato", f.assunto, f.nome),
+      t.guarda("Assunto", f.assunto),
+      ...t.limpa(["Prazo ou audiência", "Forma de atendimento"]),
+      ...campos
+        .filter(
+          (nome) =>
+            !["Prazo ou audiência", "Forma de atendimento"].includes(nome),
+        )
+        .map((nome) => t.guarda(nome, SEM_RESPOSTA)),
+      t.guarda("Respondeu tudo", "Não"),
+    ],
+    "inicio",
+  )
+  t.mensagem("inicio", "Explicação", 360, 0, f.inicio, chave(f.perguntas[0]))
+  for (const [i, q] of f.perguntas.entries()) {
+    const x = 360 * (i + 2)
+    const proximo = f.perguntas[i + 1] ? chave(f.perguntas[i + 1]) : "completa"
+    if (q.aviso) {
+      t.mensagem(chave(q), "Aviso", x, 200, q.aviso, proximo)
+    } else if (q.opcoes) {
+      const opcoes = q.opcoes.map((o) => {
+        const { opcao, valor, vai, etiqueta, avaliar } =
+          typeof o === "string" ? { opcao: o } : o
+        return [
+          opcao,
+          vai ?? proximo,
+          [
+            t.guarda(q.campo, valor ?? opcao),
+            ...(etiqueta ? [t.etiqueta(etiqueta)] : []),
+            ...(avaliar ? [t.guarda("Avaliar também", avaliar)] : []),
+          ],
+        ]
+      })
+      t.menu(chave(q), q.campo, x, 0, q.texto, opcoes, "ficha", horas)
+    } else {
+      const repete = `Não entendi. ${q.texto}`
+      t.pergunta(chave(q), q.campo, x, 0, q.texto, q.campo, repete, proximo)
+    }
+  }
+  const x = 360 * (f.perguntas.length + 2)
+  t.acao(
+    "completa",
+    "Respondeu tudo",
+    x,
+    0,
+    [t.guarda("Respondeu tudo", "Sim")],
+    "ficha",
+  )
+  const relato = [
+    "{{Resumo do caso}}",
+    ...campos
+      .filter((nome) => !["Data do acidente", ...CAMPOS_COMUNS].includes(nome))
+      .map((nome) => `${nome}: {{${nome}}}`),
+    "Avaliar também: {{Avaliar também}}",
+    "Respondeu tudo: {{Respondeu tudo}}",
+  ]
+  const ficha = [
+    "Nome: {{Nome completo}}",
+    "Assunto: {{Assunto}}",
+    `Tipo de caso: ${f.nome}`,
+    "Data do acidente: {{Data do acidente}}",
+    "Prazo ou audiência: {{Prazo ou audiência}}",
+    "Atendimento: {{Forma de atendimento}}",
+    `Resumo: ${relato.join("\n")}`,
+  ].join("\n")
+  const nota = t.passo("addContactNotes", { content: ficha })
+  const cartao = t.quadro(
+    `{{Nome completo}} - ${f.nome}`,
+    ficha,
+    quadro.id,
+    primeiraEtapa,
+  )
+  if (CRM_URL) {
+    const envio = {
+      assunto: "{{Assunto}}",
+      prazo: "{{Prazo ou audiência}}",
+      forma: "{{Forma de atendimento}}",
+      resumo: [
+        `Tipo de caso: ${f.nome}`,
+        "Data do acidente: {{Data do acidente}}",
+        ...relato,
+      ].join("\n"),
+    }
+    t.acao("ficha", "Enviar o caso ao CRM", x + 360, 0, [
+      nota,
+      t.crm("ficha", "novo", envio, "confere", "cartao"),
+    ])
+    t.acao("cartao", "CRM não respondeu", x + 360, -180, [cartao], "confere")
+  } else {
+    t.acao("ficha", "Registrar o caso", x + 360, 0, [nota, cartao], "confere")
+  }
+  const confere = e.textos.confere.replace("{{Assunto}}", f.nome)
+  t.mensagem("confere", "Conferir os dados", x + 720, 0, confere, "horas")
+  encerrar(t, x + 1080, 0)
+  return { flowId: await publicar(f.nome, t), nodeId: t.id("comeco") }
+}
+const acidentes = {}
+for (const f of e.acidentes.fluxos) {
+  acidentes[f.nome] = await fluxoDeAcidente(f)
+}
+
 // ---------- triagem: pelo menu, ou direto quando a IA já entendeu o pedido ----------
+const daArea = (t, a) => [
+  a.opcao,
+  "prazo",
+  [t.guarda("Assunto", a.etiqueta), t.etiqueta(a.etiqueta)],
+]
 function casoNovo(t) {
   t.pergunta(
     "nome",
@@ -431,10 +607,23 @@ function casoNovo(t) {
     720,
     200,
     "O seu caso tem a ver com o quê?",
-    e.areas.map((a) => [
-      a.opcao,
-      "prazo",
-      [t.guarda("Assunto", a.etiqueta), t.etiqueta(a.etiqueta)],
+    [
+      ...e.areas.slice(0, 2).map((a) => daArea(t, a)),
+      ["Acidente", "acidente"],
+      ...e.areas.slice(2).map((a) => daArea(t, a)),
+    ],
+    "ficha",
+  )
+  t.menu(
+    "acidente",
+    "Acidente",
+    1080,
+    -60,
+    e.acidentes.pergunta,
+    e.acidentes.opcoes.map(({ opcao, fluxo, avaliar }) => [
+      opcao,
+      acidentes[fluxo],
+      [t.guarda("Avaliar também", avaliar ?? SEM_RESPOSTA)],
     ]),
     "ficha",
   )
@@ -746,6 +935,11 @@ const regras = await list("/keywords?type=inbound")
 for (const [flowId, operator, values] of [
   [endereco, "is", e.palavras.endereco],
   [pessoa, "contains", e.palavras.equipe],
+  ...e.acidentes.fluxos.map((f) => [
+    acidentes[f.nome].flowId,
+    "is",
+    f.palavras,
+  ]),
 ]) {
   const regra = { type: "inbound", flowId, conditions: [{ operator, values }] }
   const atual = regras.find((r) => String(r.flowId) === String(flowId))
@@ -802,7 +996,16 @@ if (gemini) {
 }
 
 console.log(
-  JSON.stringify({ triagem, endereco, pessoa, novo, cliente, dados, agenteId }),
+  JSON.stringify({
+    triagem,
+    endereco,
+    pessoa,
+    novo,
+    cliente,
+    dados,
+    acidentes,
+    agenteId,
+  }),
 )
 console.log(
   ligada

@@ -10,6 +10,8 @@ COPY --from=mwader/static-ffmpeg:8.0.1@sha256:252705ff88532fa338e7065c2179275655
 COPY --from=modelo /modelo /modelo
 # ADD abre o pacote sozinho.
 ADD --chown=node:node app.tar.gz /app/
+# As perguntas e os textos do escritório vêm à parte, para mudar sem refazer o pacote.
+COPY --chown=node:node escritorio/ /app/escritorio/
 WORKDIR /app
 USER node
 CMD ["node", "iniciar.mjs"]

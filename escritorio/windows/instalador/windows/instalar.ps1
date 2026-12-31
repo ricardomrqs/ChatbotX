@@ -137,7 +137,8 @@ function Copia-Programa {
   $programa = Join-Path $Origem 'programa'
   $certo = (Get-Content (Join-Path $programa 'app.sha256') -Raw).Trim()
   $marca = Join-Path $Destino 'app.sha256'
-  foreach ($f in 'Dockerfile', 'docker-compose.yml', 'Caddyfile', 'copiar.sh') {
+  New-Item -ItemType Directory -Force (Join-Path $Destino 'escritorio') | Out-Null
+  foreach ($f in 'Dockerfile', 'docker-compose.yml', 'Caddyfile', 'copiar.sh', 'escritorio/montar.mjs', 'escritorio/escritorio.json') {
     Grava (Join-Path $Destino $f) ([IO.File]::ReadAllText((Join-Path $programa $f), $Utf8))
   }
   if ((Test-Path $marca) -and ((Get-Content $marca -Raw).Trim() -eq $certo) -and (Test-Path (Join-Path $Destino 'app.tar.gz'))) { return }

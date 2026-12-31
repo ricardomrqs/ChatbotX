@@ -39,13 +39,34 @@
     }
   },
   "areas": [
-    { "opcao": "Trabalho", "etiqueta": "Trabalhista" },
-    { "opcao": "Aposentadoria e INSS", "etiqueta": "Previdenciário" },
-    { "opcao": "Consumidor e bancos", "etiqueta": "Cível - consumidor" },
-    { "opcao": "Contrato ou imóvel", "etiqueta": "Cível - contratos" },
-    { "opcao": "Impostos", "etiqueta": "Tributário" },
-    { "opcao": "Minha empresa", "etiqueta": "Empresarial" },
-    { "opcao": "Outro ou não sei", "etiqueta": "Área a definir" }
+    {
+      "opcao": "Trabalho",
+      "etiqueta": "Trabalhista"
+    },
+    {
+      "opcao": "Aposentadoria e INSS",
+      "etiqueta": "Previdenciário"
+    },
+    {
+      "opcao": "Consumidor e bancos",
+      "etiqueta": "Cível - consumidor"
+    },
+    {
+      "opcao": "Contrato ou imóvel",
+      "etiqueta": "Cível - contratos"
+    },
+    {
+      "opcao": "Impostos",
+      "etiqueta": "Tributário"
+    },
+    {
+      "opcao": "Minha empresa",
+      "etiqueta": "Empresarial"
+    },
+    {
+      "opcao": "Outro ou não sei",
+      "etiqueta": "Área a definir"
+    }
   ],
   "etapas": [
     "Novo contato",
@@ -147,5 +168,375 @@
       "texto": "Olá, {{1}}. Aqui é da Bessa Advocacia. Não localizamos o pagamento da parcela de {{2}}, que venceu em {{3}}. Se já pagou, mande o comprovante por aqui.",
       "exemplos": ["Maria", "R$ 500,00", "10/02/2027"]
     }
-  ]
+  ],
+  "acidentes": {
+    "pergunta": "Sobre o acidente, o que você quer resolver?",
+    "opcoes": [
+      {
+        "opcao": "Benefício do INSS",
+        "fluxo": "Auxílio-acidente"
+      },
+      {
+        "opcao": "Indenização",
+        "fluxo": "Indenização por acidente"
+      },
+      {
+        "opcao": "Os dois ou não sei",
+        "fluxo": "Auxílio-acidente",
+        "avaliar": "Indenização por acidente"
+      }
+    ],
+    "horasSemResposta": 12,
+    "fluxos": [
+      {
+        "nome": "Auxílio-acidente",
+        "assunto": "Previdenciário",
+        "palavras": [
+          "auxílio-acidente",
+          "auxilio-acidente",
+          "auxílio acidente",
+          "auxilio acidente",
+          "quero saber sobre auxílio-acidente",
+          "quero saber sobre auxilio-acidente",
+          "quero saber sobre auxílio acidente",
+          "quero saber sobre auxilio acidente"
+        ],
+        "inicio": "Vou fazer algumas perguntas sobre o acidente, uma de cada vez. A maioria é só tocar na resposta. Se não souber alguma, escreva \"não sei\".\n\nEu não digo se você tem direito: quem analisa é o advogado.",
+        "perguntas": [
+          {
+            "campo": "Data do acidente",
+            "texto": "Quando foi o acidente? Se souber o dia, escreva assim: 15/03/2025. Se não souber, pode ser só o mês e o ano."
+          },
+          {
+            "campo": "Tipo de acidente",
+            "texto": "Como foi o acidente?",
+            "opcoes": [
+              {
+                "opcao": "No trabalho",
+                "avaliar": "Indenização por acidente"
+              },
+              {
+                "opcao": "Trajeto do trabalho",
+                "avaliar": "Indenização por acidente"
+              },
+              {
+                "opcao": "No trânsito",
+                "avaliar": "Indenização por acidente"
+              },
+              "Em casa",
+              "Esporte ou lazer",
+              "Doença do trabalho",
+              "Outro"
+            ]
+          },
+          {
+            "campo": "Resumo do caso",
+            "texto": "Conte em uma mensagem o que aconteceu e qual parte do corpo você machucou."
+          },
+          {
+            "campo": "Sequela",
+            "texto": "Depois do tratamento, ficou alguma sequela? Por exemplo: dor, perda de força ou de movimento.",
+            "opcoes": [
+              "Sim",
+              {
+                "opcao": "Não",
+                "vai": "Profissão na época"
+              },
+              "Ainda me trato"
+            ]
+          },
+          {
+            "campo": "Atrapalha o trabalho",
+            "texto": "Isso atrapalha o trabalho que você fazia quando se acidentou?",
+            "opcoes": ["Sim, bastante", "Sim, um pouco", "Não"]
+          },
+          {
+            "campo": "Profissão na época",
+            "texto": "Qual era o seu trabalho no dia do acidente, e o que você fazia nele?"
+          },
+          {
+            "campo": "Vínculo na época",
+            "texto": "E como você trabalhava naquele dia?",
+            "opcoes": [
+              {
+                "opcao": "Carteira assinada",
+                "vai": "Auxílio-doença"
+              },
+              {
+                "opcao": "Trabalho doméstico",
+                "vai": "Auxílio-doença"
+              },
+              {
+                "opcao": "Rural ou pescador",
+                "vai": "Auxílio-doença"
+              },
+              {
+                "opcao": "Avulso (sindicato)",
+                "vai": "Auxílio-doença"
+              },
+              {
+                "opcao": "Autônomo ou MEI",
+                "vai": "Auxílio-doença"
+              },
+              {
+                "opcao": "Sem registro",
+                "vai": "Auxílio-doença"
+              },
+              {
+                "opcao": "Servidor público",
+                "vai": "Auxílio-doença"
+              },
+              "Desempregado",
+              {
+                "opcao": "Outro",
+                "vai": "Auxílio-doença"
+              }
+            ]
+          },
+          {
+            "campo": "Último emprego",
+            "texto": "Quando terminou o seu último emprego antes do acidente? Pode ser só o mês e o ano."
+          },
+          {
+            "campo": "Auxílio-doença",
+            "texto": "O INSS pagou auxílio-doença (benefício por incapacidade temporária) por causa desse acidente?",
+            "opcoes": [
+              "Sim, já acabou",
+              {
+                "opcao": "Sim, ainda recebo",
+                "vai": "Pedido ao INSS"
+              },
+              {
+                "opcao": "Não",
+                "vai": "Pedido ao INSS"
+              },
+              {
+                "opcao": "Não sei",
+                "vai": "Pedido ao INSS"
+              }
+            ]
+          },
+          {
+            "campo": "Fim do auxílio-doença",
+            "texto": "Quando esse benefício acabou? Pode ser só o mês e o ano."
+          },
+          {
+            "campo": "Pedido ao INSS",
+            "texto": "Você já pediu o auxílio-acidente ao INSS?",
+            "opcoes": [
+              "Não pedi",
+              "Pedi e foi negado",
+              "Pedi e espero",
+              "Já recebo",
+              "Não sei"
+            ]
+          },
+          {
+            "campo": "Aposentadoria",
+            "texto": "Você já recebe aposentadoria?",
+            "opcoes": ["Sim", "Não", "Já pedi"]
+          },
+          {
+            "campo": "Documentos que tem",
+            "texto": "Quais destes documentos você tem: laudos, exames, CAT, boletim de ocorrência, carta do INSS, carteira de trabalho? Escreva os que tiver. As fotos ficam para depois."
+          },
+          {
+            "campo": "Prazo ou audiência",
+            "texto": "Você recebeu alguma carta ou intimação, ou tem perícia, prazo ou audiência marcada?",
+            "opcoes": [
+              {
+                "opcao": "Sim",
+                "etiqueta": "Urgente"
+              },
+              "Não",
+              {
+                "opcao": "Não sei",
+                "valor": "Não sabe"
+              }
+            ]
+          },
+          {
+            "campo": "Forma de atendimento",
+            "texto": "Como você prefere ser atendido? O escritório fica em Uberaba/MG, e também atendemos por vídeo.",
+            "opcoes": ["No escritório", "Por vídeo", "Tanto faz"]
+          }
+        ]
+      },
+      {
+        "nome": "Indenização por acidente",
+        "assunto": "Cível",
+        "palavras": [
+          "indenização por acidente",
+          "indenizacao por acidente",
+          "quero saber sobre indenização por acidente",
+          "quero saber sobre indenizacao por acidente"
+        ],
+        "inicio": "Vou fazer algumas perguntas sobre o acidente, uma de cada vez. A maioria é só tocar na resposta. Se não souber alguma, escreva \"não sei\".\n\nEu não digo se há direito a indenização: quem analisa é o advogado.",
+        "perguntas": [
+          {
+            "campo": "Quem se acidentou",
+            "texto": "Quem se acidentou?",
+            "opcoes": [
+              {
+                "opcao": "Eu",
+                "vai": "Estado de saúde"
+              },
+              "Alguém da família",
+              {
+                "opcao": "Outra pessoa"
+              }
+            ]
+          },
+          {
+            "campo": "Estado de saúde",
+            "chave": "familiar",
+            "texto": "Como essa pessoa está hoje?",
+            "opcoes": [
+              {
+                "opcao": "Já se recuperou",
+                "vai": "Data do acidente"
+              },
+              {
+                "opcao": "Em tratamento",
+                "vai": "Data do acidente"
+              },
+              {
+                "opcao": "Ficou com sequela",
+                "vai": "Data do acidente",
+                "avaliar": "Auxílio-acidente"
+              },
+              {
+                "opcao": "Não se machucou",
+                "vai": "Data do acidente"
+              },
+              {
+                "opcao": "Faleceu",
+                "vai": "pesames"
+              }
+            ]
+          },
+          {
+            "campo": "Estado de saúde",
+            "texto": "Como você está hoje?",
+            "opcoes": [
+              {
+                "opcao": "Já me recuperei",
+                "vai": "Data do acidente"
+              },
+              {
+                "opcao": "Em tratamento",
+                "vai": "Data do acidente"
+              },
+              {
+                "opcao": "Fiquei com sequela",
+                "vai": "Data do acidente",
+                "avaliar": "Auxílio-acidente"
+              },
+              {
+                "opcao": "Não me machuquei",
+                "vai": "Data do acidente"
+              }
+            ]
+          },
+          {
+            "chave": "pesames",
+            "aviso": "Sinto muito pela sua perda. Vou perguntar só o necessário, e você pode responder no seu tempo."
+          },
+          {
+            "campo": "Parentesco e dependentes",
+            "texto": "O que você é da pessoa que faleceu? E quem dependia dela para viver, como filhos ou cônjuge?"
+          },
+          {
+            "campo": "Data do acidente",
+            "texto": "Quando foi o acidente? Se souber o dia, escreva assim: 15/03/2025. Se não souber, pode ser só o mês e o ano."
+          },
+          {
+            "campo": "Tipo de acidente",
+            "texto": "Que tipo de acidente foi?",
+            "opcoes": [
+              "Trânsito",
+              {
+                "opcao": "No trabalho",
+                "vai": "Resumo do caso"
+              },
+              {
+                "opcao": "Queda",
+                "vai": "Resumo do caso"
+              },
+              {
+                "opcao": "Produto ou serviço",
+                "vai": "Resumo do caso"
+              },
+              {
+                "opcao": "Outro",
+                "vai": "Resumo do caso"
+              }
+            ]
+          },
+          {
+            "campo": "Dano no veículo",
+            "texto": "Houve dano no veículo da pessoa que se acidentou?",
+            "opcoes": ["Sim, não consertou", "Sim, já consertou", "Não"]
+          },
+          {
+            "campo": "Resumo do caso",
+            "texto": "Conte em uma mensagem onde foi e o que aconteceu."
+          },
+          {
+            "campo": "Quem causou",
+            "texto": "Na sua opinião, quem causou o acidente? Se souber, escreva o nome da pessoa ou da empresa."
+          },
+          {
+            "campo": "Boletim de ocorrência",
+            "texto": "Foi feito boletim de ocorrência ou outro registro do acidente?",
+            "opcoes": ["Sim", "Não", "Não sei"]
+          },
+          {
+            "campo": "Gastos e dias parados",
+            "texto": "O acidente trouxe gastos ou dias sem trabalhar? Escreva quais, com valores e tempo aproximados."
+          },
+          {
+            "campo": "Seguro",
+            "texto": "Alguém envolvido tem seguro, do veículo, de vida ou da empresa?",
+            "opcoes": ["Sim", "Não", "Não sei"]
+          },
+          {
+            "campo": "Pagamento ou acordo",
+            "texto": "Alguém já pagou algum valor, ou foi assinado algum acordo?",
+            "opcoes": [
+              "Não",
+              "Já houve pagamento",
+              "Assinou acordo",
+              "Os dois",
+              "Não sei"
+            ]
+          },
+          {
+            "campo": "Documentos que tem",
+            "texto": "O que você tem para mostrar o que aconteceu: fotos, vídeos, testemunhas, boletim, laudos, recibos? Escreva o que tiver. Pode enviar depois."
+          },
+          {
+            "campo": "Prazo ou audiência",
+            "texto": "Você recebeu alguma carta ou intimação, ou tem perícia, prazo ou audiência marcada?",
+            "opcoes": [
+              {
+                "opcao": "Sim",
+                "etiqueta": "Urgente"
+              },
+              "Não",
+              {
+                "opcao": "Não sei",
+                "valor": "Não sabe"
+              }
+            ]
+          },
+          {
+            "campo": "Forma de atendimento",
+            "texto": "Como você prefere ser atendido? O escritório fica em Uberaba/MG, e também atendemos por vídeo.",
+            "opcoes": ["No escritório", "Por vídeo", "Tanto faz"]
+          }
+        ]
+      }
+    ]
+  }
 }
