@@ -62,9 +62,12 @@ async function pedirAprovacaoDosAvisos(wabaId: string, chave: string) {
   return recusados
 }
 
+// O PowerShell do Windows põe esta marca invisível antes do texto que envia.
+const BOM = /^\uFEFF/
+
 async function ligar() {
   const { email, chave, nome, numero } = JSON.parse(
-    readFileSync(0, "utf8"),
+    readFileSync(0, "utf8").replace(BOM, ""),
   ) as { email: string; chave: string; nome: string; numero: string }
   const telefone = doAmbiente("PARCEIRA_TELEFONE")
   const wabaId = doAmbiente("PARCEIRA_WABA")

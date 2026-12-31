@@ -8,6 +8,10 @@ $Origem = Split-Path -Parent $PSScriptRoot
 if (-not $Destino) { $Destino = Join-Path $env:LOCALAPPDATA 'RoboWhatsApp' }
 $Endereco = 'http://localhost:3123'
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
+# O PowerShell do Windows põe uma marca invisível (BOM) antes do texto que manda a outro programa.
+# Aqui ela é desligada e, por garantia, o "sed" a tira antes de o robô ler.
+try { [Console]::InputEncoding = $Utf8 } catch { }
+$Preparar = @('sh', '-c', '"LC_ALL=C sed ''1s/^\xef\xbb\xbf//'' | node node_modules/.pnpm/preparar.mjs"')
 
 function Passo($texto) { Write-Host ''; Write-Host "> $texto" -ForegroundColor Cyan }
 function Grava($arquivo, $texto) { [IO.File]::WriteAllText($arquivo, ($texto -replace "`r`n", "`n"), $Utf8) }
@@ -199,7 +203,7 @@ function Pede-Email($pergunta) {
 function Prepara-Conta($email, $senha) {
   $pedido = @{ email = $email; nome = 'Bessa Advocacia' }
   if ($senha) { $pedido.senha = $senha }
-  $saida = No-Robo @('robo', 'node', 'node_modules/.pnpm/preparar.mjs') ($pedido | ConvertTo-Json -Compress)
+  $saida = No-Robo (@('robo') + $Preparar) ($pedido | ConvertTo-Json -Compress)
   $linha = $saida -split "`n" | Where-Object { $_ -like 'PREPARADO *' } | Select-Object -Last 1
   if (-not $linha) { throw 'A conta não foi criada.' }
   return $linha.Substring(10) | ConvertFrom-Json
@@ -231,7 +235,7 @@ try {
   if ($TrocarSenha) {
     if (-not $email) { throw 'O robô ainda não foi instalado.' }
     Set-Location $Destino
-    [void](No-Robo @('-e', 'SO_SENHA=1', 'robo', 'node', 'node_modules/.pnpm/preparar.mjs') (@{ email = $email; nome = ''; senha = (Pede-Senha) } | ConvertTo-Json -Compress))
+    [void](No-Robo (@('-e', 'SO_SENHA=1', 'robo') + $Preparar) (@{ email = $email; nome = ''; senha = (Pede-Senha) } | ConvertTo-Json -Compress))
     Write-Host "Senha trocada. O seu usuário é $email" -ForegroundColor Green
     exit 0
   }
@@ -243,7 +247,7 @@ try {
     while (-not $nome) { $nome = (Read-Host 'Nome da pessoa, como vai aparecer nas conversas').Trim() }
     $pessoa = Pede-Email 'E-mail que ela vai usar para entrar'
     if ($pessoa -eq $email) { throw 'Esse e-mail já é o seu. Use outro para a pessoa.' }
-    $saida = No-Robo @('robo', 'node', 'node_modules/.pnpm/preparar.mjs') (@{ dono = $email; email = $pessoa; nome = $nome; senha = (Pede-Senha) } | ConvertTo-Json -Compress)
+    $saida = No-Robo (@('robo') + $Preparar) (@{ dono = $email; email = $pessoa; nome = $nome; senha = (Pede-Senha) } | ConvertTo-Json -Compress)
     if ($saida -notmatch 'PREPARADO ') { throw 'O acesso não foi criado.' }
     Write-Host "Pronto. $nome entra em $Endereco com $pessoa e a senha criada agora." -ForegroundColor Green
     exit 0
@@ -252,7 +256,14 @@ try {
   $senha = $null
   if (-not $email) {
     Passo 'Seu acesso ao robô (fica só neste computador)'
-    $email = Pede-Email 'Qual e-mail você quer usar para entrar?'
+    # Se uma tentativa anterior parou no meio, o e-mail já foi escolhido.
+    $config = Join-Path $Destino 'robo.env'
+    if ((Test-Path $config) -and ([IO.File]::ReadAllText($config, $Utf8) -match '(?m)^PLATFORM_ADMIN_EMAIL=(\S+)')) {
+      $email = $Matches[1]
+      Write-Host "Seu e-mail de entrada: $email"
+    } else {
+      $email = Pede-Email 'Qual e-mail você quer usar para entrar?'
+    }
     $senha = Pede-Senha
     if (-not $SemAtalhos) { Protege-Pasta $Destino }
   }

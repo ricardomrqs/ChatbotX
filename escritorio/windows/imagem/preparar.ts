@@ -61,8 +61,13 @@ async function adicionarPessoa(dono: string, userId: string) {
   return { espaco: espaco.id }
 }
 
+// O PowerShell do Windows põe esta marca invisível antes do texto que envia.
+const BOM = /^\uFEFF/
+
 async function preparar() {
-  const { email, senha, nome, dono } = JSON.parse(readFileSync(0, "utf8")) as {
+  const { email, senha, nome, dono } = JSON.parse(
+    readFileSync(0, "utf8").replace(BOM, ""),
+  ) as {
     email: string
     senha?: string
     nome: string
