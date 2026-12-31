@@ -128,12 +128,12 @@ html:not(.dark) body.office {
 
 /* The office's conversations screen (features/office-inbox). */
 .office-inbox {
-  background-color: var(--background);
   --background: #ffffff;
   --office-link: #1a56bd;
   --office-chat: #eee9e1;
   --office-bubble-in: #ffffff;
   --office-bubble-out: #d8f8d0;
+  background-color: var(--background);
 }
 
 .dark .office-inbox {

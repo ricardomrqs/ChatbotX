@@ -564,7 +564,7 @@
       "novidades do meu processo",
       "novidade no meu processo"
     ],
-    "texto": "Esta é a última atualização confirmada pelo escritório, de {{andamento_data}}:\n\n{{andamento_processo}}",
+    "texto": "Esta é a última informação confirmada pelo escritório:\n\n{{andamento_processo}}",
     "duvida": "Ficou alguma dúvida?",
     "fim": "Certo! Quando precisar, é só escrever por aqui.",
     "semTexto": "Vou passar a sua pergunta para a equipe."
