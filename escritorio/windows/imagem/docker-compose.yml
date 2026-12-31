@@ -79,6 +79,9 @@ services:
     environment:
       OFFICE_INBOX: "1"
       CRM_PUBLIC_URL: http://localhost:3400
+      # O mesmo endereço abre no navegador e aqui dentro: o robô lê as fotos e os vídeos antes de enviar.
+      NEXT_PUBLIC_INTERNAL_STORAGE_URL: http://localhost:9100/chatbotx/
+      NEXT_PUBLIC_STORAGE_URL: http://localhost:9100/chatbotx/
       AUDIO_TRANSCRIPTION_URL: http://127.0.0.1:9400
       OUVIR_MODELO: /modelo
       OUVIR_FFMPEG: ffmpeg
