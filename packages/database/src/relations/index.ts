@@ -206,6 +206,7 @@ import { resourceDeletionLogRelations } from "./resource-deletion-log"
 import { reviewRelations } from "./review"
 import { savedReplyRelations } from "./save-reply"
 import { savedReplyImageRelations } from "./saved-reply-image"
+import { scheduledMessageRelations } from "./scheduled-message"
 import { sequenceRelations } from "./sequence"
 import { sequenceDispatchRelations } from "./sequence-dispatch"
 import { sequenceStepRelations } from "./sequence-step"
@@ -508,4 +509,5 @@ export const relations = {
   ...workingHoursRelations,
   ...analyticsAgentResponseEventRelations,
   ...pipelineRelations,
+  ...scheduledMessageRelations,
 }

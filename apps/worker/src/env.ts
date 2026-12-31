@@ -132,6 +132,23 @@ export const env = createEnv({
       .min(1)
       .max(200)
       .default(10),
+    // Days the bot stays paused in a conversation after a person answers it from
+    // the channel's own app (WhatsApp Business coexistence). Unset or 0 = off.
+    BOT_PAUSE_DAYS_AFTER_APP_REPLY: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(365)
+      .default(0),
+    // The app's own greeting and away messages, separated by "|". They reach us
+    // as if a person had answered, so a reply with exactly this text never pauses.
+    BOT_PAUSE_IGNORED_APP_REPLIES: z.string().default(""),
+    // Server that turns a contact's voice message into text: gets the audio
+    // bytes in a POST, answers `{ text }`. Unset = voice messages stay as audio.
+    AUDIO_TRANSCRIPTION_URL: z.preprocess(
+      (value) => (value === "" ? undefined : value),
+      z.url().optional(),
+    ),
     // Every outbound send (comment replies, flow steps, broadcasts, inbox
     // messages) shares the `chat` queue, so its parallelism caps how fast any
     // of them leave. Defaults to the shared worker default.

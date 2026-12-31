@@ -207,6 +207,7 @@ export * from "./resource-deletion-log"
 export * from "./response-sla"
 export * from "./review"
 export * from "./saved-reply"
+export * from "./scheduled-message"
 // Not barrel-exported: `sequenceService.upsertStep`/`deleteStep` reach
 // sequence-scheduler's `createDispatch`, which hashes with Node's `crypto`.
 // This barrel is traced into the builder's Edge Runtime bundle, where a Node

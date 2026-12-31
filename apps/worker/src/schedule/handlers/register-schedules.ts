@@ -301,6 +301,16 @@ export const registerSchedules = async () => {
     },
   )
 
+  await scheduleQueue.upsertJobScheduler(
+    ScheduleJobData.sendScheduledMessages,
+    // On the minute: a member picked the time.
+    { pattern: "* * * * *" },
+    {
+      name: ScheduleJobData.sendScheduledMessages,
+      data: { type: ScheduleJobData.sendScheduledMessages, data: {} },
+    },
+  )
+
   if (env.NEXT_PUBLIC_EDITION === "enterprise") {
     // Self-hosted licenses are metered against one deployment pool; the cloud
     // reconcile never runs here, so this is what grounds usage and rolls the

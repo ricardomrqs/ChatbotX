@@ -1,0 +1,5 @@
+.env
+app.env
+app.env.novo
+backups/
+extra/

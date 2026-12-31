@@ -3,6 +3,8 @@
 import { useTranslations } from "next-intl"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
+import { takeOneOffReply } from "@/features/office-inbox/one-off-reply-store"
+import { useSignatureStore } from "@/features/office-inbox/signature-store"
 import { useWorkspaceId } from "@/hooks/routing"
 import { useChatStore } from "../../chat/store/chat-store-provider"
 import { readSentTranslation } from "../../translation/lib/sent-translation"
@@ -36,7 +38,7 @@ import { flattenValidationErrors } from "./validation-errors"
  * hands messages to the server and wakes itself at the next gap or deadline.
  */
 export const useSendQueueRunner = (props: {
-  /** Called once the server has queued a message for delivery. */
+  /** Called once the server has queued a message that takes over the conversation. */
   onSubmitted: (conversationId: string) => void
   /** A part of a message with files was handed to the server (see `QueuedSend.batchId`). */
   onBatchPartStarted?: (batchId: string, clientId: string) => void
@@ -151,14 +153,16 @@ export const useSendQueueRunner = (props: {
       if (translates) {
         setOutgoingStatus([item.clientId], "translating")
       }
+      const isOneOffReply = takeOneOffReply(conversationId, item.batchId)
       try {
-        const result = await createMessageAction(
-          workspaceId,
-          conversationId,
-          item.batchId === undefined
-            ? item.input
-            : { ...item.input, isBatchPart: true },
-        )
+        const result = await createMessageAction(workspaceId, conversationId, {
+          ...item.input,
+          ...(item.batchId !== undefined && { isBatchPart: true as const }),
+          ...(isOneOffReply && { isOneOffReply: true as const }),
+          ...(useSignatureStore.getState().isSigning && {
+            isSigned: true as const,
+          }),
+        })
         if (result?.serverError) {
           fail(result.serverError)
           return
@@ -223,7 +227,9 @@ export const useSendQueueRunner = (props: {
             translation: sent.translation,
           })
         }
-        onSubmitted(conversationId)
+        if (!isOneOffReply) {
+          onSubmitted(conversationId)
+        }
       } catch {
         // The request did not reach the server (or its answer was lost):
         // the browser's own text ("Failed to fetch") says nothing to an agent.

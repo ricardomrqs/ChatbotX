@@ -25,3 +25,121 @@
     display: none !important;
   }
 }
+
+/* The office's screens (OFFICE_INBOX): the letter and the light blue of its CRM. */
+@font-face {
+  font-family: "Inter Office";
+  src: url("/office/inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+body.office {
+  --radius: 0.625rem;
+  font-family: "Inter Office", system-ui, sans-serif;
+}
+
+html:not(.dark) body.office {
+  --background: #f5f9ff;
+  --foreground: #1f2d42;
+  --card: #ffffff;
+  --card-foreground: #1f2d42;
+  --popover: #ffffff;
+  --popover-foreground: #1f2d42;
+  --primary: #1d5cc4;
+  --primary-foreground: #ffffff;
+  --secondary: #eff5fe;
+  --secondary-foreground: #1f2d42;
+  --muted: #eff5fe;
+  --muted-foreground: #566479;
+  --accent: #e4effe;
+  --accent-foreground: #1d5cc4;
+  --border: #dbe6f6;
+  --input: #b8cbe8;
+  --ring: #3f7fe6;
+  --chart-1: #a9c6f2;
+  --chart-2: #5a9bf8;
+  --chart-3: #3577e6;
+  --chart-4: #1d5cc4;
+  --chart-5: #174a9e;
+  --sidebar: #fbfdff;
+  --sidebar-foreground: #1f2d42;
+  --sidebar-primary: #1d5cc4;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e4effe;
+  --sidebar-accent-foreground: #1d5cc4;
+  --sidebar-border: #dbe6f6;
+  --sidebar-ring: #3f7fe6;
+}
+
+/* Narrower than standard and with tighter groups, so the inbox keeps its room. */
+.office [data-slot="sidebar-wrapper"] {
+  --sidebar-width: 13.5rem !important;
+}
+
+.office [data-sidebar="content"] {
+  gap: 0;
+}
+
+.office [data-sidebar="group"] {
+  padding-block: 0.25rem;
+}
+
+/* The open section: a blue mark at the start of its row. */
+.office [data-slot="sidebar-menu-button"][data-active="true"]::before {
+  position: absolute;
+  inset-block: 0.375rem;
+  inset-inline-start: 0;
+  width: 3px;
+  content: "";
+  background: #5a9bf8;
+  border-radius: 2px;
+}
+
+/* Tone of a conversation state, a tile or a contact's initials. */
+.office-tone-violet {
+  --tone: #7440c4;
+  --tone-soft: #f3edfc;
+}
+.office-tone-green {
+  --tone: #1c7a4c;
+  --tone-soft: #e6f6ed;
+}
+.office-tone-amber {
+  --tone: #8a5a0c;
+  --tone-soft: #fdf0d2;
+}
+.office-tone-gray {
+  --tone: #566479;
+  --tone-soft: #e8eef7;
+}
+.office-tone-blue {
+  --tone: #1d5cc4;
+  --tone-soft: #e4effe;
+}
+.office-tone-rose {
+  --tone: #bf2a6b;
+  --tone-soft: #fdebf3;
+}
+.dark :is([class*="office-tone-"]) {
+  --tone-soft: color-mix(in srgb, var(--tone) 35%, transparent);
+  --tone: #dbe6f6;
+}
+
+/* The office's conversations screen (features/office-inbox). */
+.office-inbox {
+  --background: #ffffff;
+  --office-link: #1a56bd;
+  --office-chat: #eee9e1;
+  --office-bubble-in: #ffffff;
+  --office-bubble-out: #d8f8d0;
+  background-color: var(--background);
+}
+
+.dark .office-inbox {
+  --background: #101820;
+  --office-link: #8ab4ff;
+  --office-chat: #14181b;
+  --office-bubble-in: #22282d;
+  --office-bubble-out: #174a35;
+}

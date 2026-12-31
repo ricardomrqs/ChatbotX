@@ -53,6 +53,7 @@ vi.mock("@chatbotx.io/worker-config", () => ({
     purgeInboundWebhookRequests: "purgeInboundWebhookRequests",
     redispatchInboundWebhookRequests: "redispatchInboundWebhookRequests",
     scanAppointmentReminders: "scanAppointmentReminders",
+    sendScheduledMessages: "sendScheduledMessages",
     sweepStaleWhatsappCalls: "sweepStaleWhatsappCalls",
     enqueueBroadcast: "enqueueBroadcast",
     finalizeBroadcasts: "finalizeBroadcasts",
@@ -321,6 +322,7 @@ describe("registerSchedules — every-minute cadence", () => {
     "enqueueMarketingMessages",
     "evaluateTriggers",
     "evaluateDateTimeWebhooks",
+    "sendScheduledMessages",
   ]
   // Scanners and finalizers with no wall-clock dependency: spread over the minute.
   const SPREAD_OVER_THE_MINUTE = [

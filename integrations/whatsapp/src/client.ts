@@ -3,7 +3,7 @@ import type {
   WhatsappPhoneNumber,
   WhatsappPhoneNumberResponse,
 } from "./api/phone-number"
-import { API_URL, DEFAULT_API_VERSION } from "./constants"
+import { API_URL, DEFAULT_API_VERSION, toGraphUrl } from "./constants"
 import { rescue, WhatsappException } from "./exception"
 import type { WhatsappAuthValue } from "./schema"
 
@@ -12,6 +12,10 @@ export const getWhatsappClient = (auth: WhatsappAuthValue) =>
     token: auth.tokens.accessToken,
     appSecret: auth.clientSecret,
     v: DEFAULT_API_VERSION,
+    ponyfill: {
+      fetch: (input: RequestInfo | URL, init?: RequestInit) =>
+        fetch(typeof input === "string" ? toGraphUrl(input) : input, init),
+    },
   })
 
 /**

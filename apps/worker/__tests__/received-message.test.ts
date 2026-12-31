@@ -45,6 +45,8 @@ const {
   mockInvalidateTracking,
   mockRecordInboundActivity,
   mockWorkspaceIsActiveNow,
+  mockSetBotEnabledByIds,
+  mockEnv,
   mockAppointmentCancelByToken,
   mockParseAppointmentCancelPostback,
   mockVerifyAppointmentCancelPostback,
@@ -170,6 +172,11 @@ const {
       },
       archivedAt: null,
     }),
+    mockSetBotEnabledByIds: vi.fn().mockResolvedValue([]),
+    mockEnv: {
+      BOT_PAUSE_DAYS_AFTER_APP_REPLY: 0,
+      BOT_PAUSE_IGNORED_APP_REPLIES: "",
+    },
     mockAppointmentCancelByToken: vi.fn().mockResolvedValue({
       cancellable: true,
     }),
@@ -480,6 +487,7 @@ vi.mock("@chatbotx.io/business", () => ({
     findOrCreate: mockConversationFindOrCreate,
     markReadByOutbound: mockMarkReadByOutbound,
     reopenOnContactMessage: mockReopenOnContactMessage,
+    setBotEnabledByIds: mockSetBotEnabledByIds,
     markReadBySkippedPost: mockMarkReadBySkippedPost,
     recordInboundActivity: mockRecordInboundActivity,
   },
@@ -642,6 +650,8 @@ vi.mock("@chatbotx.io/sdk", () => ({
     return attrs.type === "story_reply" ? attrs.story : attrs.storyReply
   },
 }))
+
+vi.mock("../src/env", () => ({ env: mockEnv }))
 
 vi.mock("@chatbotx.io/utils", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@chatbotx.io/utils")>()
@@ -2458,6 +2468,126 @@ describe("receiveMessage — message repository branch", () => {
       expect(mockRecordInboundActivity).toHaveBeenCalledWith(
         expect.objectContaining({ isExternalHumanEcho: false }),
       )
+    })
+  })
+
+  describe("pausing the bot after a reply from the channel's own app", () => {
+    const receiveEcho = async (
+      extra: Record<string, unknown> = {},
+      conversation: Record<string, unknown> = {},
+      isNew = true,
+    ) => {
+      mockConversationFindOrCreate.mockResolvedValue({
+        ...fakeConversation,
+        sourceId: null,
+        botEnabled: true,
+        botResumeAt: null,
+        botPauseReason: null,
+        ...conversation,
+      })
+      mockFindContactInbox.mockResolvedValue({
+        ...fakeContactInbox,
+        contact: fakeContact,
+      })
+      mockRunChannelHandler.mockResolvedValue({
+        message: {
+          ...baseIncomingMessage,
+          messageType: "outgoing",
+          text: null,
+          attachments: [],
+        },
+        contact: { sourceId: "psid-123", firstName: "Test" },
+        postbackAction: null,
+        quickReplyAction: null,
+        ref: null,
+        echoOrigin: "firstParty",
+        ...extra,
+      })
+      mockCreateOrUpdate.mockResolvedValue({
+        message: { ...fakeCreatedMessage, messageType: "outgoing" },
+        isNew,
+      })
+      return await receiveMessage(baseProps)
+    }
+
+    beforeEach(() => {
+      mockSetBotEnabledByIds.mockClear()
+      mockEnv.BOT_PAUSE_DAYS_AFTER_APP_REPLY = 7
+    })
+
+    afterEach(() => {
+      mockEnv.BOT_PAUSE_DAYS_AFTER_APP_REPLY = 0
+      mockConversationFindOrCreate.mockReset()
+      mockConversationFindOrCreate.mockResolvedValue(fakeConversation)
+    })
+
+    test("pauses the bot, also for a reply without text", async () => {
+      await receiveEcho()
+
+      expect(mockSetBotEnabledByIds).toHaveBeenCalledTimes(1)
+      expect(mockSetBotEnabledByIds).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ids: [fakeConversation.id],
+          botEnabled: false,
+          botPauseReason: "memberReply",
+          botPauseDuration: { unit: "days", amount: 7 },
+        }),
+      )
+    })
+
+    test("does nothing while the setting is off", async () => {
+      mockEnv.BOT_PAUSE_DAYS_AFTER_APP_REPLY = 0
+      await receiveEcho()
+      expect(mockSetBotEnabledByIds).not.toHaveBeenCalled()
+    })
+
+    test.each([
+      ["another app's echo", { echoOrigin: "thirdParty" }, {}, true],
+      ["an unclassified echo", { echoOrigin: null }, {}, true],
+      ["a duplicate delivery", {}, {}, false],
+      [
+        "a conversation paused forever",
+        {},
+        { botEnabled: false, botPauseReason: "manual" },
+        true,
+      ],
+      [
+        "a longer running pause",
+        {},
+        {
+          botEnabled: false,
+          botPauseReason: "manual",
+          botResumeAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        },
+        true,
+      ],
+    ])("does not pause for %s", async (_name, extra, conversation, isNew) => {
+      await receiveEcho(extra, conversation, isNew)
+      expect(mockSetBotEnabledByIds).not.toHaveBeenCalled()
+    })
+
+    test.each([
+      ["the away message", "Aviso automático.\nVoltamos às 9h.", 0],
+      ["a person's reply", "Voltamos às 9h.", 1],
+    ])("handles %s with ignored texts set", async (_name, text, calls) => {
+      mockEnv.BOT_PAUSE_IGNORED_APP_REPLIES =
+        "Olá!|Aviso automático. Voltamos às 9h."
+      await receiveEcho({
+        message: { ...baseIncomingMessage, messageType: "outgoing", text },
+      })
+      mockEnv.BOT_PAUSE_IGNORED_APP_REPLIES = ""
+      expect(mockSetBotEnabledByIds).toHaveBeenCalledTimes(calls)
+    })
+
+    test("does not pause for a customer's message", async () => {
+      await receiveEcho({ message: baseIncomingMessage, echoOrigin: null })
+      expect(mockSetBotEnabledByIds).not.toHaveBeenCalled()
+    })
+
+    test("keeps the message when the pause fails", async () => {
+      mockSetBotEnabledByIds.mockRejectedValueOnce(new Error("db down"))
+      const received = await receiveEcho()
+      expect(received?.message).toBeTruthy()
     })
   })
 

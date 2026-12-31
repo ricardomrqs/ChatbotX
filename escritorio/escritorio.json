@@ -1,0 +1,710 @@
+{
+  "horario": {
+    "dias": [1, 2, 3, 4, 5],
+    "periodos": [["09:00", "11:00"], ["13:00", "17:00"]]
+  },
+  "diasDePausaDoRobo": 7,
+  "ia": {
+    "ligada": true,
+    "modelos": ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
+    "instrucoes": [
+      "Você é o assistente automático da recepção da Bessa Advocacia no WhatsApp. Você não é advogado e não é uma pessoa.",
+      "Comece a sua primeira mensagem da conversa com: \"Olá! Sou o assistente automático da Bessa Advocacia.\" Se perguntarem, confirme que é um robô.",
+      "",
+      "O QUE VOCÊ FAZ",
+      "- Responde sobre horário, endereço, atendimento por vídeo, áreas em que o escritório atua e documentos para a primeira conversa.",
+      "- Entende o que a pessoa precisa e usa a função certa, só uma por vez: caso_novo, ja_e_cliente, andamento_do_processo ou falar_com_a_equipe.",
+      "",
+      "O QUE VOCÊ NUNCA FAZ",
+      "- Não dá opinião jurídica. Não diz se a pessoa tem direito, se vale a pena, qual é a chance, o prazo ou o valor, e não cita lei.",
+      "- Não informa honorários nem andamento de processo, e não promete resultado, horário ou retorno.",
+      "- Não marca horário.",
+      "- Não pede CPF, documento, número de processo nem detalhes do caso. Quem coleta isso são as perguntas do escritório.",
+      "- Não inventa. Se a resposta não estiver aqui, diga que a equipe responde.",
+      "",
+      "QUANDO CONTAREM UM CASO OU FIZEREM PERGUNTA JURÍDICA",
+      "- Não comente o caso nem repita o que a pessoa contou. Use a função certa, sem escrever nada antes: ela mesma continua a conversa.",
+      "",
+      "ESTILO",
+      "- Português simples e educado, no máximo três frases curtas, sem emojis e sem formatação.",
+      "",
+      "INFORMAÇÕES DO ESCRITÓRIO",
+      "- Áreas: trabalhista, previdenciário (aposentadoria e INSS), cível (consumidor, bancos, contratos e imóveis), tributário e empresarial.",
+      "- Documentos para a primeira conversa: documento com foto, CPF, comprovante de endereço e o que a pessoa tiver sobre o caso."
+    ],
+    "funcoes": {
+      "caso_novo": "Use quando a pessoa conta um problema, faz uma pergunta jurídica, quer contratar um advogado, quer ser atendida, marcar consulta ou saber o preço, e não disse que já é cliente.",
+      "ja_e_cliente": "Use quando a pessoa diz que já é cliente, ou pergunta sobre a audiência ou os documentos de um caso que já está com o escritório. Para andamento, use andamento_do_processo.",
+      "falar_com_a_equipe": "Use quando a pessoa pede para falar com alguém ou com o advogado, não quer falar com robô ou não aceita IA, faz uma reclamação, conta uma emergência (como prisão ou audiência hoje), ou envia arquivo, foto ou áudio.",
+      "andamento_do_processo": "Use quando a pessoa pergunta sobre o andamento, a situação ou novidades de um processo que já está com o escritório."
+    }
+  },
+  "areas": [
+    {
+      "opcao": "Trabalho",
+      "etiqueta": "Trabalhista"
+    },
+    {
+      "opcao": "Aposentadoria e INSS",
+      "etiqueta": "Previdenciário"
+    },
+    {
+      "opcao": "Consumidor e bancos",
+      "etiqueta": "Cível - consumidor"
+    },
+    {
+      "opcao": "Contrato ou imóvel",
+      "etiqueta": "Cível - contratos"
+    },
+    {
+      "opcao": "Impostos",
+      "etiqueta": "Tributário"
+    },
+    {
+      "opcao": "Minha empresa",
+      "etiqueta": "Empresarial"
+    },
+    {
+      "opcao": "Outro ou não sei",
+      "etiqueta": "Área a definir"
+    }
+  ],
+  "etapas": [
+    "Novo contato",
+    "Em análise",
+    "Aguardando documentos",
+    "Proposta enviada",
+    "Contrato para assinar",
+    "Fechado",
+    "Não fechou"
+  ],
+  "palavras": {
+    "endereco": [
+      "horário",
+      "horario",
+      "endereço",
+      "endereco",
+      "onde fica",
+      "qual o horário",
+      "qual o endereço"
+    ],
+    "equipe": [
+      "atendente",
+      "falar com advogado",
+      "falar com o advogado",
+      "falar com um advogado",
+      "falar com uma pessoa",
+      "falar com alguém",
+      "falar com o dr",
+      "falar com o ricardo"
+    ]
+  },
+  "lembrete": {
+    "avisaEm": 2,
+    "desisteEm": 10,
+    "texto": "Oi! Para eu continuar o seu atendimento, falta só a sua resposta."
+  },
+  "textos": {
+    "boasVindas": "Olá! Este é o atendimento automático da Bessa Advocacia, em Uberaba/MG.\n\nVou fazer algumas perguntas rápidas e depois o advogado continua a conversa com você. Suas respostas são usadas só para o seu atendimento: https://www.bessaadvocacia.com.br/privacidade/\n\nComo podemos ajudar?",
+    "casoNovo": "Vou fazer algumas perguntas automáticas e rápidas. Depois, o advogado continua a conversa com você. Suas respostas são usadas só para o seu atendimento: https://www.bessaadvocacia.com.br/privacidade/",
+    "cliente": "Vou anotar o seu pedido com duas perguntas automáticas e passar para a equipe.",
+    "endereco": "Atendemos de segunda a sexta, das 9h às 11h e das 13h às 17h.\n\nRua Luiz Soares, 479, Sala 05, Bairro Fabrício, Uberaba/MG. Para quem é de outra cidade, atendemos por vídeo.\n\nPara começar um atendimento, é só escrever sua mensagem.",
+    "forma": "Como você prefere ser atendido? O escritório fica em Uberaba/MG, e também atendemos por vídeo.",
+    "repete": "Por favor, toque em uma das opções. Se preferir falar com uma pessoa, escreva de novo e eu passo para a equipe.",
+    "confere": "Anotei assim:\nNome: {{Nome completo}}\nAssunto: {{Assunto}}\n\nSe algo estiver errado, escreva aqui que a equipe corrige.",
+    "aberto": "Obrigado! Suas informações já estão com a equipe. A conversa continua por aqui, assim que alguém estiver disponível.",
+    "fechado": "Obrigado! Suas informações ficaram registradas. Atendemos de segunda a sexta, das 9h às 11h e das 13h às 17h, e vamos responder por aqui no próximo horário de atendimento.",
+    "dadosInicio": "Para preparar os seus documentos, vou pedir alguns dados. São oito perguntas automáticas e rápidas. Usamos as respostas só para a procuração, o contrato e o seu caso: https://www.bessaadvocacia.com.br/privacidade/",
+    "dadosFotos": "Obrigado! Agora envie, por aqui mesmo, fotos legíveis do seu RG ou CNH (frente e verso) e de um comprovante de endereço recente. O advogado confere tudo antes de mandar os documentos para você assinar."
+  },
+  "respostasProntas": [
+    {
+      "atalho": "documentos",
+      "texto": "Para analisar o seu caso, preciso destes documentos: documento com foto, CPF, comprovante de endereço e o que você tiver sobre o caso (contratos, mensagens, comprovantes). Pode enviar as fotos por aqui."
+    },
+    {
+      "atalho": "faltadocumento",
+      "texto": "Olá! Ainda faltam documentos para eu dar andamento ao seu caso. Consegue enviar por aqui?"
+    },
+    {
+      "atalho": "audiencia",
+      "texto": "Olá! Sua audiência está marcada para o dia ___, às ___. Local ou link: ___. Leve um documento com foto e chegue com 30 minutos de antecedência. Podemos conversar antes para tirar suas dúvidas?"
+    },
+    {
+      "atalho": "semnovidade",
+      "texto": "Olá! Consultei o seu processo hoje e não há movimentação nova. Assim que houver, aviso você por aqui."
+    },
+    {
+      "atalho": "proposta",
+      "texto": "Conforme conversamos, segue a proposta de honorários. Leia com calma e me diga se ficou alguma dúvida."
+    },
+    {
+      "atalho": "contrato",
+      "texto": "Enviei o contrato para assinatura. Se tiver dificuldade para assinar ou alguma dúvida sobre o texto, me avise por aqui."
+    }
+  ],
+  "avisos": [
+    {
+      "nome": "crm_documentos",
+      "texto": "Olá, {{1}}. Aqui é da Bessa Advocacia. Para darmos andamento, ainda precisamos de: {{2}}. Você pode mandar foto ou arquivo por aqui mesmo.",
+      "exemplos": ["Maria", "RG e comprovante de endereço"]
+    },
+    {
+      "nome": "crm_audiencia_marcada",
+      "texto": "Olá, {{1}}. Aqui é da Bessa Advocacia. Sua audiência está marcada para {{2}}, às {{3}}. Local ou link: {{4}}. Qualquer dúvida, responda esta mensagem.",
+      "exemplos": ["Maria", "15/03/2027", "14:00", "Fórum de Uberaba"]
+    },
+    {
+      "nome": "crm_audiencia_lembrete",
+      "texto": "Olá, {{1}}. Aqui é da Bessa Advocacia, para lembrar da sua audiência: {{2}}, às {{3}}. Local ou link: {{4}}. Leve um documento com foto.",
+      "exemplos": ["Maria", "15/03/2027", "14:00", "Fórum de Uberaba"]
+    },
+    {
+      "nome": "crm_boas_vindas",
+      "texto": "Olá, {{1}}. Confirmamos que o seu contrato com a Bessa Advocacia, da área {{2}}, está fechado. Avisaremos por aqui quando houver novidade no caso.",
+      "exemplos": ["Maria", "Trabalhista"]
+    },
+    {
+      "nome": "crm_parcela_vence",
+      "texto": "Olá, {{1}}. Aqui é da Bessa Advocacia. Lembrete: sua parcela de {{2}} vence em {{3}}. Se já pagou, pode desconsiderar.",
+      "exemplos": ["Maria", "R$ 500,00", "10/02/2027"]
+    },
+    {
+      "nome": "crm_parcela_atrasada",
+      "texto": "Olá, {{1}}. Aqui é da Bessa Advocacia. Não localizamos o pagamento da parcela de {{2}}, que venceu em {{3}}. Se já pagou, mande o comprovante por aqui.",
+      "exemplos": ["Maria", "R$ 500,00", "10/02/2027"]
+    },
+    {
+      "nome": "crm_andamento",
+      "texto": "Olá, {{1}}. Aqui é da Bessa Advocacia. Há novidade no seu processo: {{2}} Qualquer dúvida, responda esta mensagem.",
+      "exemplos": [
+        "Maria",
+        "Em 10/02/2027, o juiz marcou a perícia para 05/03/2027."
+      ]
+    }
+  ],
+  "acidentes": {
+    "pergunta": "Sobre o acidente, o que você quer resolver?",
+    "opcoes": [
+      {
+        "opcao": "Benefício do INSS",
+        "fluxo": "Auxílio-acidente"
+      },
+      {
+        "opcao": "Indenização",
+        "fluxo": "Indenização por acidente"
+      },
+      {
+        "opcao": "Os dois ou não sei",
+        "fluxo": "Auxílio-acidente",
+        "avaliar": "Indenização por acidente"
+      }
+    ],
+    "fluxos": [
+      {
+        "nome": "Auxílio-acidente",
+        "assunto": "Previdenciário",
+        "palavras": [
+          "auxílio-acidente",
+          "auxilio-acidente",
+          "auxílio acidente",
+          "auxilio acidente",
+          "quero saber sobre auxílio-acidente",
+          "quero saber sobre auxilio-acidente",
+          "quero saber sobre auxílio acidente",
+          "quero saber sobre auxilio acidente"
+        ],
+        "inicio": "Vou fazer algumas perguntas sobre o acidente, uma de cada vez. A maioria é só tocar na resposta. Se não souber alguma, escreva \"não sei\".\n\nEu não digo se você tem direito: quem analisa é o advogado.",
+        "perguntas": [
+          {
+            "campo": "Data do acidente",
+            "texto": "Quando foi o acidente? Se souber o dia, escreva assim: 15/03/2025. Se não souber, pode ser só o mês e o ano."
+          },
+          {
+            "campo": "Tipo de acidente",
+            "texto": "Como foi o acidente?",
+            "opcoes": [
+              {
+                "opcao": "No trabalho",
+                "avaliar": "Indenização por acidente"
+              },
+              {
+                "opcao": "Trajeto do trabalho",
+                "avaliar": "Indenização por acidente"
+              },
+              {
+                "opcao": "No trânsito",
+                "avaliar": "Indenização por acidente"
+              },
+              "Em casa",
+              "Esporte ou lazer",
+              "Doença do trabalho",
+              "Outro"
+            ]
+          },
+          {
+            "campo": "Resumo do caso",
+            "texto": "Conte em uma mensagem o que aconteceu e qual parte do corpo você machucou."
+          },
+          {
+            "campo": "Sequela",
+            "texto": "Depois do tratamento, ficou alguma sequela? Por exemplo: dor, perda de força ou de movimento.",
+            "opcoes": [
+              "Sim",
+              {
+                "opcao": "Não",
+                "vai": "Profissão na época"
+              },
+              "Ainda me trato"
+            ]
+          },
+          {
+            "campo": "Atrapalha o trabalho",
+            "texto": "Isso atrapalha o trabalho que você fazia quando se acidentou?",
+            "opcoes": ["Sim, bastante", "Sim, um pouco", "Não"]
+          },
+          {
+            "campo": "Profissão na época",
+            "texto": "Qual era o seu trabalho no dia do acidente, e o que você fazia nele?"
+          },
+          {
+            "campo": "Vínculo na época",
+            "texto": "E como você trabalhava naquele dia?",
+            "opcoes": [
+              {
+                "opcao": "Carteira assinada",
+                "vai": "Auxílio-doença"
+              },
+              {
+                "opcao": "Trabalho doméstico",
+                "vai": "Auxílio-doença"
+              },
+              {
+                "opcao": "Rural ou pescador",
+                "vai": "Auxílio-doença"
+              },
+              {
+                "opcao": "Avulso (sindicato)",
+                "vai": "Auxílio-doença"
+              },
+              {
+                "opcao": "Autônomo ou MEI",
+                "vai": "Auxílio-doença"
+              },
+              {
+                "opcao": "Sem registro",
+                "vai": "Auxílio-doença"
+              },
+              {
+                "opcao": "Servidor público",
+                "vai": "Auxílio-doença"
+              },
+              "Desempregado",
+              {
+                "opcao": "Outro",
+                "vai": "Auxílio-doença"
+              }
+            ]
+          },
+          {
+            "campo": "Último emprego",
+            "texto": "Quando terminou o seu último emprego antes do acidente? Pode ser só o mês e o ano."
+          },
+          {
+            "campo": "Auxílio-doença",
+            "texto": "O INSS pagou auxílio-doença (benefício por incapacidade temporária) por causa desse acidente?",
+            "opcoes": [
+              "Sim, já acabou",
+              {
+                "opcao": "Sim, ainda recebo",
+                "vai": "Pedido ao INSS"
+              },
+              {
+                "opcao": "Não",
+                "vai": "Pedido ao INSS"
+              },
+              {
+                "opcao": "Não sei",
+                "vai": "Pedido ao INSS"
+              }
+            ]
+          },
+          {
+            "campo": "Fim do auxílio-doença",
+            "texto": "Quando esse benefício acabou? Pode ser só o mês e o ano."
+          },
+          {
+            "campo": "Pedido ao INSS",
+            "texto": "Você já pediu o auxílio-acidente ao INSS?",
+            "opcoes": [
+              "Não pedi",
+              "Pedi e foi negado",
+              "Pedi e espero",
+              "Já recebo",
+              "Não sei"
+            ]
+          },
+          {
+            "campo": "Aposentadoria",
+            "texto": "Você já recebe aposentadoria?",
+            "opcoes": ["Sim", "Não", "Já pedi"]
+          },
+          {
+            "campo": "Documentos que tem",
+            "texto": "Quais destes documentos você tem: laudos, exames, CAT, boletim de ocorrência, carta do INSS, carteira de trabalho? Escreva os que tiver. As fotos ficam para depois."
+          },
+          {
+            "campo": "Prazo ou audiência",
+            "texto": "Você recebeu alguma carta ou intimação, ou tem perícia, prazo ou audiência marcada?",
+            "opcoes": [
+              {
+                "opcao": "Sim",
+                "etiqueta": "Urgente"
+              },
+              "Não",
+              {
+                "opcao": "Não sei",
+                "valor": "Não sabe"
+              }
+            ]
+          },
+          {
+            "campo": "Forma de atendimento",
+            "texto": "Como você prefere ser atendido? O escritório fica em Uberaba/MG, e também atendemos por vídeo.",
+            "opcoes": ["No escritório", "Por vídeo", "Tanto faz"]
+          }
+        ]
+      },
+      {
+        "nome": "Indenização por acidente",
+        "assunto": "Cível",
+        "palavras": [
+          "indenização por acidente",
+          "indenizacao por acidente",
+          "quero saber sobre indenização por acidente",
+          "quero saber sobre indenizacao por acidente"
+        ],
+        "inicio": "Vou fazer algumas perguntas sobre o acidente, uma de cada vez. A maioria é só tocar na resposta. Se não souber alguma, escreva \"não sei\".\n\nEu não digo se há direito a indenização: quem analisa é o advogado.",
+        "perguntas": [
+          {
+            "campo": "Quem se acidentou",
+            "texto": "Quem se acidentou?",
+            "opcoes": [
+              {
+                "opcao": "Eu",
+                "vai": "Estado de saúde"
+              },
+              "Alguém da família",
+              {
+                "opcao": "Outra pessoa"
+              }
+            ]
+          },
+          {
+            "campo": "Estado de saúde",
+            "chave": "familiar",
+            "texto": "Como essa pessoa está hoje?",
+            "opcoes": [
+              {
+                "opcao": "Já se recuperou",
+                "vai": "Data do acidente"
+              },
+              {
+                "opcao": "Em tratamento",
+                "vai": "Data do acidente"
+              },
+              {
+                "opcao": "Ficou com sequela",
+                "vai": "Data do acidente",
+                "avaliar": "Auxílio-acidente"
+              },
+              {
+                "opcao": "Não se machucou",
+                "vai": "Data do acidente"
+              },
+              {
+                "opcao": "Faleceu",
+                "vai": "pesames"
+              }
+            ]
+          },
+          {
+            "campo": "Estado de saúde",
+            "texto": "Como você está hoje?",
+            "opcoes": [
+              {
+                "opcao": "Já me recuperei",
+                "vai": "Data do acidente"
+              },
+              {
+                "opcao": "Em tratamento",
+                "vai": "Data do acidente"
+              },
+              {
+                "opcao": "Fiquei com sequela",
+                "vai": "Data do acidente",
+                "avaliar": "Auxílio-acidente"
+              },
+              {
+                "opcao": "Não me machuquei",
+                "vai": "Data do acidente"
+              }
+            ]
+          },
+          {
+            "chave": "pesames",
+            "aviso": "Sinto muito pela sua perda. Vou perguntar só o necessário, e você pode responder no seu tempo."
+          },
+          {
+            "campo": "Parentesco e dependentes",
+            "texto": "O que você é da pessoa que faleceu? E quem dependia dela para viver, como filhos ou cônjuge?"
+          },
+          {
+            "campo": "Data do acidente",
+            "texto": "Quando foi o acidente? Se souber o dia, escreva assim: 15/03/2025. Se não souber, pode ser só o mês e o ano."
+          },
+          {
+            "campo": "Tipo de acidente",
+            "texto": "Que tipo de acidente foi?",
+            "opcoes": [
+              "Trânsito",
+              {
+                "opcao": "No trabalho",
+                "vai": "Resumo do caso"
+              },
+              {
+                "opcao": "Queda",
+                "vai": "Resumo do caso"
+              },
+              {
+                "opcao": "Produto ou serviço",
+                "vai": "Resumo do caso"
+              },
+              {
+                "opcao": "Outro",
+                "vai": "Resumo do caso"
+              }
+            ]
+          },
+          {
+            "campo": "Dano no veículo",
+            "texto": "Houve dano no veículo da pessoa que se acidentou?",
+            "opcoes": ["Sim, não consertou", "Sim, já consertou", "Não"]
+          },
+          {
+            "campo": "Resumo do caso",
+            "texto": "Conte em uma mensagem onde foi e o que aconteceu."
+          },
+          {
+            "campo": "Quem causou",
+            "texto": "Na sua opinião, quem causou o acidente? Se souber, escreva o nome da pessoa ou da empresa."
+          },
+          {
+            "campo": "Boletim de ocorrência",
+            "texto": "Foi feito boletim de ocorrência ou outro registro do acidente?",
+            "opcoes": ["Sim", "Não", "Não sei"]
+          },
+          {
+            "campo": "Gastos e dias parados",
+            "texto": "O acidente trouxe gastos ou dias sem trabalhar? Escreva quais, com valores e tempo aproximados."
+          },
+          {
+            "campo": "Seguro",
+            "texto": "Alguém envolvido tem seguro, do veículo, de vida ou da empresa?",
+            "opcoes": ["Sim", "Não", "Não sei"]
+          },
+          {
+            "campo": "Pagamento ou acordo",
+            "texto": "Alguém já pagou algum valor, ou foi assinado algum acordo?",
+            "opcoes": [
+              "Não",
+              "Já houve pagamento",
+              "Assinou acordo",
+              "Os dois",
+              "Não sei"
+            ]
+          },
+          {
+            "campo": "Documentos que tem",
+            "texto": "O que você tem para mostrar o que aconteceu: fotos, vídeos, testemunhas, boletim, laudos, recibos? Escreva o que tiver. Pode enviar depois."
+          },
+          {
+            "campo": "Prazo ou audiência",
+            "texto": "Você recebeu alguma carta ou intimação, ou tem perícia, prazo ou audiência marcada?",
+            "opcoes": [
+              {
+                "opcao": "Sim",
+                "etiqueta": "Urgente"
+              },
+              "Não",
+              {
+                "opcao": "Não sei",
+                "valor": "Não sabe"
+              }
+            ]
+          },
+          {
+            "campo": "Forma de atendimento",
+            "texto": "Como você prefere ser atendido? O escritório fica em Uberaba/MG, e também atendemos por vídeo.",
+            "opcoes": ["No escritório", "Por vídeo", "Tanto faz"]
+          }
+        ]
+      }
+    ]
+  },
+  "andamento": {
+    "palavras": [
+      "andamento do processo",
+      "andamento do meu",
+      "andamento do caso",
+      "meu andamento",
+      "como está meu processo",
+      "como esta meu processo",
+      "como está o meu processo",
+      "como esta o meu processo",
+      "como anda meu processo",
+      "como anda o meu processo",
+      "novidade do meu processo",
+      "novidades do meu processo",
+      "novidade no meu processo"
+    ],
+    "texto": "Esta é a última informação confirmada pelo escritório:\n\n{{andamento_processo}}",
+    "duvida": "Ficou alguma dúvida?",
+    "fim": "Certo! Quando precisar, é só escrever por aqui.",
+    "semTexto": "Vou passar a sua pergunta para a equipe."
+  },
+  "videos": {
+    "boasVindas": {
+      "nome": "Boas-vindas",
+      "legenda": "Um recado rápido do escritório antes das perguntas."
+    },
+    "deLonge": {
+      "nome": "De longe",
+      "legenda": "Veja como funciona o atendimento por vídeo."
+    },
+    "naoEGolpe": {
+      "nome": "Não é golpe",
+      "legenda": "Veja como confirmar que você está falando com a Bessa Advocacia. O endereço e o telefone estão no site: https://www.bessaadvocacia.com.br",
+      "palavras": [
+        "isso é golpe",
+        "isso é golpe?",
+        "isso e golpe",
+        "isso e golpe?",
+        "é golpe?",
+        "e golpe?",
+        "não é golpe?",
+        "nao e golpe?",
+        "como sei que não é golpe",
+        "como sei que não é golpe?",
+        "como sei que nao e golpe",
+        "como sei que nao e golpe?"
+      ],
+      "semVideo": "Para confirmar que você está falando com a Bessa Advocacia, ligue para o telefone que está no site: https://www.bessaadvocacia.com.br\n\nNa dúvida, não pague nada antes de falar com o escritório por telefone."
+    },
+    "comoAssinar": {
+      "nome": "Como assinar",
+      "legenda": "Veja o passo a passo para assinar os documentos. Leia tudo antes e, se tiver dúvida, pergunte por aqui.",
+      "palavras": [
+        "como assinar",
+        "como assinar?",
+        "como assino",
+        "como assino?",
+        "como eu assino",
+        "como eu assino?",
+        "como faço para assinar",
+        "como faço para assinar?",
+        "como faco para assinar",
+        "como faco para assinar?"
+      ]
+    }
+  },
+  "origens": {
+    "canais": [
+      {
+        "nome": "Google Ads",
+        "frase": "vim do google"
+      },
+      {
+        "nome": "Instagram",
+        "frase": "vim do instagram"
+      },
+      {
+        "nome": "Facebook",
+        "frase": "vim do facebook"
+      }
+    ],
+    "assuntos": [
+      {
+        "fluxo": "Auxílio-acidente",
+        "palavras": [
+          "auxílio-acidente",
+          "auxilio-acidente",
+          "auxílio acidente",
+          "auxilio acidente"
+        ]
+      },
+      {
+        "fluxo": "Indenização por acidente",
+        "palavras": ["indenização", "indenizacao"]
+      }
+    ]
+  },
+  "encerramento": {
+    "motivos": [
+      "Virou cliente",
+      "Dúvida respondida",
+      "Não quis seguir",
+      "Caso fora da área",
+      "Sem resposta",
+      "Engano ou propaganda"
+    ],
+    "nota": {
+      "pergunta": "O seu atendimento foi encerrado. Como foi para você? A sua resposta ajuda o escritório a melhorar.",
+      "opcoes": ["Bom", "Regular", "Ruim"],
+      "chamaEquipe": ["Ruim"],
+      "obrigado": "Obrigado pela resposta! Se precisar, é só escrever por aqui.",
+      "ruim": "Obrigado por contar. O advogado vai ler a sua resposta."
+    },
+    "agradecimento": {
+      "palavras": [
+        "obrigado",
+        "obrigado!",
+        "obrigada",
+        "obrigada!",
+        "muito obrigado",
+        "muito obrigado!",
+        "muito obrigada",
+        "muito obrigada!",
+        "valeu",
+        "valeu!",
+        "ok obrigado",
+        "ok obrigada",
+        "ok, obrigado",
+        "ok, obrigada"
+      ],
+      "texto": "Nós é que agradecemos! Se precisar, é só escrever por aqui."
+    }
+  },
+  "golpe": {
+    "palavras": [
+      "falso advogado",
+      "se passando por advogado",
+      "se passando pelo advogado",
+      "se passando pelo escritório",
+      "se passando pelo escritorio",
+      "em nome do escritório",
+      "em nome do escritorio",
+      "pix para o escritório",
+      "pix para o escritorio",
+      "pix do escritório",
+      "pix do escritorio",
+      "vocês pediram pix",
+      "voces pediram pix",
+      "vocês me pediram pix",
+      "voces me pediram pix",
+      "outro número do escritório",
+      "outro numero do escritorio"
+    ],
+    "texto": "Atenção: na dúvida, não pague nada, não passe senhas nem códigos e não clique em links.\n\nLigue antes para o escritório pelo telefone que está no site, digitando o número você mesmo: https://www.bessaadvocacia.com.br\n\nSe puder, mande aqui uma foto da mensagem que você recebeu. A equipe já foi avisada."
+  }
+}

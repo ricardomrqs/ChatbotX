@@ -19,6 +19,11 @@ export const env = createEnv({
     BETTER_AUTH_URL: z.url(),
     LICENSE_KEY: z.string().optional(),
     WHATSAPP_OVERRIDE_CALLBACK_URI: z.url().optional(),
+    WHATSAPP_GRAPH_URL: z.url().optional(),
+    // Office inbox (features/office-inbox): the simplified conversations screen,
+    // and the address of the office's own CRM that its buttons open.
+    OFFICE_INBOX: z.stringbool().optional(),
+    CRM_PUBLIC_URL: z.url({ protocol: /^https?$/ }).optional(),
     // Contact sync from AhaChat (docs/contact-sync.md): optional https base URL,
     // path included (empty = unset, see emptyStringAsUndefined).
     AHACHAT_API_BASE_URL: z.url({ protocol: /^https$/ }).optional(),

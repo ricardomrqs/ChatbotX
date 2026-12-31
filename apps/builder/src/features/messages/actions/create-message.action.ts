@@ -7,6 +7,12 @@ import {
 } from "@chatbotx.io/business/errors"
 import { zodBigintAsString } from "@chatbotx.io/utils"
 import { getTranslations } from "next-intl/server"
+import { env } from "@/env"
+import {
+  officeSendMarker,
+  signedText,
+  takeOverAnsweredConversation,
+} from "@/features/office-inbox/lib/take-over-conversation"
 import { TranslationNotSentException } from "@/features/translation/lib/errors"
 import { sendOutgoing } from "@/features/translation/lib/send-outgoing"
 import { assertConversationAccessForCaller } from "@/lib/public-api/member-scope"
@@ -34,11 +40,15 @@ const refusalMessage = async (error: ChatbotXException): Promise<string> =>
 
 export const createMessageAction = workspaceActionClient
   .bindArgsSchemas([zodBigintAsString(), zodBigintAsString()])
-  .inputSchema(createMessageWithRoutingBypassRequest.and(batchPartMarker))
+  .inputSchema(
+    createMessageWithRoutingBypassRequest
+      .and(batchPartMarker)
+      .and(officeSendMarker),
+  )
   .action(async (props) => {
     const {
       bindArgsParsedInputs: [workspaceId, conversationId],
-      parsedInput: { isBatchPart, ...parsedInput },
+      parsedInput: { isBatchPart, isOneOffReply, isSigned, ...parsedInput },
       ctx,
     } = props
 
@@ -72,14 +82,31 @@ export const createMessageAction = workspaceActionClient
           inboxId: parsedInput.inboxId,
         })
 
-      return await sendOutgoing({
+      const sent = await sendOutgoing({
         workspaceId,
         conversation,
         contactInbox,
-        input: parsedInput,
+        input:
+          env.OFFICE_INBOX &&
+          isSigned &&
+          "text" in parsedInput &&
+          parsedInput.text
+            ? {
+                ...parsedInput,
+                text: signedText(parsedInput.text, ctx.user.name ?? ""),
+              }
+            : parsedInput,
         user: ctx.user,
         sendFrom: "inbox",
       })
+      if (env.OFFICE_INBOX && !isOneOffReply && !("flowId" in parsedInput)) {
+        await takeOverAnsweredConversation({
+          workspaceId,
+          conversation,
+          userId: ctx.user.id,
+        })
+      }
+      return sent
     } catch (error) {
       // Not a failed request: the composer marks the message "Translation
       // failed" (and, when translation was turned off, says so) instead of

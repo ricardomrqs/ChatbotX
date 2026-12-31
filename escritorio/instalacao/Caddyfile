@@ -1,0 +1,43 @@
+{$DOMINIO} {
+	encode gzip
+	header Strict-Transport-Security "max-age=31536000"
+
+	# Atualização ao vivo da caixa de entrada
+	handle_path /ws/* {
+		reverse_proxy realtime:1999
+	}
+
+	# Arquivos das conversas: abrem para quem tiver o link completo, que é longo e aleatório.
+	# É assim que o WhatsApp busca o que o escritório envia. Ninguém consegue listar os nomes.
+	handle_path /storage/public/* {
+		rewrite * /chatbotx/public{uri}
+		reverse_proxy filesystem:9000
+	}
+
+	handle {
+		reverse_proxy builder:3000
+	}
+}
+
+arquivos.{$DOMINIO} {
+	# O navegador envia documentos direto para cá, com links assinados pelo sistema.
+	header {
+		>Access-Control-Allow-Origin "https://{$DOMINIO}"
+		>Access-Control-Allow-Methods "GET, HEAD, PUT"
+		>Access-Control-Allow-Headers "*"
+		>Access-Control-Expose-Headers "ETag"
+	}
+	@preflight method OPTIONS
+	respond @preflight 204
+
+	# Ninguém de fora pode listar os nomes dos arquivos.
+	@lista {
+		path /chatbotx /chatbotx/ /
+		not header Authorization *
+	}
+	respond @lista 403
+	reverse_proxy filesystem:9000
+}
+
+# Outros sistemas no mesmo servidor, como o CRM. Um arquivo .caddy para cada um.
+import extra/*.caddy

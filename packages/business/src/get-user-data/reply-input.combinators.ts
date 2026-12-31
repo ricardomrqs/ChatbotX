@@ -40,7 +40,9 @@ export function fromText(check: TextCheck): ReplyValidator {
 
 export function fromTextWhenAttachmentAbsent(check: TextCheck): ReplyValidator {
   return (message) => {
-    if (message.attachments.length > 0) {
+    // A transcribed voice message answers with its text; the audio is only kept.
+    const isTranscript = message.contentAttributes?.transcription === true
+    if (message.attachments.length > 0 && !isTranscript) {
       return rejected("getUserData: unsupported file type")
     }
 

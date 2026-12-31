@@ -98,6 +98,7 @@ import { scanContactScans } from "./handlers/scan-contact-scans"
 import { scanContactSyncRuns } from "./handlers/scan-contact-sync-runs"
 import { scanSmartDelay } from "./handlers/scan-smart-delay"
 import { scanSocialPostFeeds } from "./handlers/scan-social-post-feeds"
+import { sendScheduledMessages } from "./handlers/send-scheduled-messages"
 import { sweepConnectLinksJob } from "./handlers/sweep-connect-links"
 import { sweepStaleWhatsappCalls } from "./handlers/sweep-stale-whatsapp-calls"
 import { sweepWebhookDeliveries } from "./handlers/sweep-webhook-deliveries"
@@ -203,6 +204,10 @@ async function startScheduleWorker() {
 
             case ScheduleJobData.scanAppointmentReminders:
               await scanAppointmentReminders(job.data.data)
+              return
+
+            case ScheduleJobData.sendScheduledMessages:
+              await sendScheduledMessages()
               return
 
             case ScheduleJobData.repairPendingAdClicks:

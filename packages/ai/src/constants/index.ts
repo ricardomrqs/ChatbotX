@@ -170,4 +170,7 @@ export const MAX_CONVERSATION_HISTORY = 100
 // ever stuck/broken — 50% headroom above the trigger point so it never clips
 // history while a healthy summarize job is still catching up asynchronously.
 export const MAX_CONVERSATION_HISTORY_HARD_CAP = 150
-export const AI_MESSAGE_HISTORY_LOOKBACK_MS = 365 * 24 * 60 * 60 * 1000
+const historyLookbackHours = Number(process.env.AI_HISTORY_LOOKBACK_HOURS)
+/** How far back AI replies read a conversation. One year unless the install sets a shorter window. */
+export const AI_MESSAGE_HISTORY_LOOKBACK_MS =
+  (historyLookbackHours > 0 ? historyLookbackHours : 365 * 24) * 60 * 60 * 1000

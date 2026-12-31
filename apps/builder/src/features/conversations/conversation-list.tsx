@@ -23,6 +23,11 @@ import {
 } from "../chat/store/chat-store"
 import { useChatStore } from "../chat/store/chat-store-provider"
 import { CreateContactDialog } from "../contacts/create-contact-dialog"
+import { OfficeConversationItem } from "../office-inbox/office-conversation-item"
+import { useOfficeInbox } from "../office-inbox/office-inbox-provider"
+import { OfficeListHeader } from "../office-inbox/office-list-header"
+import { SelectionBar } from "../office-inbox/selection-bar"
+import { useSelectionStore } from "../office-inbox/selection-store"
 import { useContactAssigneeOptions } from "../users/provider/user-hook"
 import { ConversationFilterToolbar } from "./components/filters/conversation-filter-toolbar"
 import { HandledByFilter } from "./components/filters/handled-by-filter"
@@ -68,6 +73,7 @@ export default function ConversationList({
   workspaceId: string
 }) {
   const t = useTranslations()
+  const isOffice = useOfficeInbox() !== null
   const conversationIdParam = useConversationIdParam()
   const {
     conversations: loadedConversations,
@@ -112,6 +118,17 @@ export default function ConversationList({
         contactAssigneeOptions.map((option) => [option.value, option.label]),
       ),
     [contactAssigneeOptions],
+  )
+
+  // The same members the assignee options hold, by plain user id.
+  const memberNameById = useMemo(
+    () =>
+      new Map(
+        [...assigneeOptionNameByValue].flatMap(([value, name]) =>
+          value.startsWith("u_") ? [[value.slice(2), name] as const] : [],
+        ),
+      ),
+    [assigneeOptionNameByValue],
   )
 
   const hasNextPage = selectHasNextConversationPage({
@@ -202,8 +219,11 @@ export default function ConversationList({
   // The store swaps filters, rows and cursor in one update and aborts what was
   // in flight, so a scroll in between never pairs the old cursor with the new
   // filters. The open conversation stays open.
+  const stopSelecting = useSelectionStore((state) => state.stop)
   const reloadWith = (next: typeof requestedFilters) => {
     setFilters(next)
+    // What was chosen may no longer be in the list.
+    stopSelecting()
     loadFirstPage()
   }
 
@@ -280,22 +300,31 @@ export default function ConversationList({
     requestFunnelChannel(null)
   }, [requestedFunnelChannel])
 
-  const renderConversation = (item: (typeof conversations)[number]) => (
-    <ConversationItem
-      assigneeOptionNameByValue={assigneeOptionNameByValue}
-      canViewEmailAndPhone={canViewEmailAndPhone}
-      conversation={item}
-      key={item.id}
-      onSelect={() => {
-        // A declined switch (the draft would be lost) leaves the URL as it is:
-        // the confirm dialog finishes it.
-        if (setActiveConversationId(item.id)) {
-          conversationIdParam.set(item.id.toString())
-          refreshLoadedReview(workspaceId, item.id)
-        }
-      }}
-    />
-  )
+  const selectConversation = (item: (typeof conversations)[number]) => {
+    // A declined switch (the draft would be lost) leaves the URL as it is:
+    // the confirm dialog finishes it.
+    if (setActiveConversationId(item.id)) {
+      conversationIdParam.set(item.id.toString())
+      refreshLoadedReview(workspaceId, item.id)
+    }
+  }
+  const renderConversation = (item: (typeof conversations)[number]) =>
+    isOffice ? (
+      <OfficeConversationItem
+        conversation={item}
+        key={item.id}
+        memberNameById={memberNameById}
+        onSelect={() => selectConversation(item)}
+      />
+    ) : (
+      <ConversationItem
+        assigneeOptionNameByValue={assigneeOptionNameByValue}
+        canViewEmailAndPhone={canViewEmailAndPhone}
+        conversation={item}
+        key={item.id}
+        onSelect={() => selectConversation(item)}
+      />
+    )
 
   // Terminal only when no page is left to try: a cursor means the next page is
   // being fetched (or failed, which the empty state then reports with a retry).
@@ -305,57 +334,111 @@ export default function ConversationList({
     !isFirstLoadConversation &&
     (nextCursorConversation === null || loadFailure !== null)
 
+  const searchLabel = isOffice ? t("officeInbox.search") : t("actions.search")
+  const searchBox = (
+    // Enter does not submit.
+    <InputField
+      aria-label={searchLabel}
+      // Same height as the `size="sm"` buttons beside it.
+      className={isOffice ? "h-10 rounded-full bg-muted ps-10" : "h-8"}
+      formItemClassName="min-w-0 flex-1"
+      name="keyword"
+      placeholder={searchLabel}
+      {...{
+        onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+          if (event.key === "Enter") {
+            event.preventDefault()
+          }
+        },
+      }}
+    />
+  )
+  const createContact = (
+    <CreateContactDialog
+      canViewEmailAndPhone={canViewEmailAndPhone}
+      trigger={
+        <Button
+          aria-label={t("actions.createFeature", {
+            feature: t("fields.contact.label"),
+          })}
+          className="px-2"
+          size="sm"
+          variant={isOffice ? "ghost" : "outline"}
+        >
+          <UserPlusIcon />
+        </Button>
+      }
+      workspaceId={workspaceId}
+    />
+  )
+  const funnel = (
+    <ConversationFilter
+      canViewEmailAndPhone={canViewEmailAndPhone}
+      conditionCount={funnelConditionCount}
+      filters={urlFilters}
+      hasStore={hasStore}
+      onChange={setUrlFilters}
+    />
+  )
+  const toolbar = (
+    <ConversationFilterToolbar
+      canFilterByContactInfo={canViewEmailAndPhone}
+      channel={advancedFilters.channel}
+      filters={urlFilters}
+      hasAdvancedFilters={hasAdvancedFilters}
+      loadedCount={listedCount}
+      onChange={setUrlFilters}
+      onClearAll={clearAllFilters}
+    />
+  )
+
   return (
     <Form {...form}>
       <form className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
-        <div className="mb-2 flex shrink-0 items-center gap-1">
-          {/* Enter does not submit. */}
-          <InputField
-            aria-label={t("actions.search")}
-            // Same height as the `size="sm"` buttons beside it.
-            className="h-8"
-            formItemClassName="min-w-0 flex-1"
-            name="keyword"
-            placeholder={t("actions.search")}
-            {...{
-              onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
-                if (event.key === "Enter") {
-                  event.preventDefault()
-                }
-              },
-            }}
-          />
+        {isOffice ? (
+          <>
+            <OfficeListHeader
+              actions={
+                <>
+                  {createContact}
+                  {funnel}
+                </>
+              }
+              filters={urlFilters}
+              hasOtherFilters={hasAdvancedFilters}
+              moreFilters={
+                <div className="flex items-start gap-1">
+                  <HandledByFilter
+                    filters={urlFilters}
+                    onChange={setUrlFilters}
+                  />
+                  <div className="min-w-0 flex-1">{toolbar}</div>
+                </div>
+              }
+              onChange={setUrlFilters}
+              onClearAll={clearAllFilters}
+              search={searchBox}
+            />
+            <SelectionBar
+              listed={conversations}
+              onChanged={() => reloadWith(requestedFilters)}
+            />
+          </>
+        ) : (
+          <>
+            <div className="mb-2 flex shrink-0 items-center gap-1">
+              {searchBox}
 
-          <HandledByFilter filters={urlFilters} onChange={setUrlFilters} />
+              <HandledByFilter filters={urlFilters} onChange={setUrlFilters} />
 
-          <CreateContactDialog
-            canViewEmailAndPhone={canViewEmailAndPhone}
-            trigger={
-              <Button className="px-2" size="sm" variant="outline">
-                <UserPlusIcon />
-              </Button>
-            }
-            workspaceId={workspaceId}
-          />
+              {createContact}
 
-          <ConversationFilter
-            canViewEmailAndPhone={canViewEmailAndPhone}
-            conditionCount={funnelConditionCount}
-            filters={urlFilters}
-            hasStore={hasStore}
-            onChange={setUrlFilters}
-          />
-        </div>
+              {funnel}
+            </div>
 
-        <ConversationFilterToolbar
-          canFilterByContactInfo={canViewEmailAndPhone}
-          channel={advancedFilters.channel}
-          filters={urlFilters}
-          hasAdvancedFilters={hasAdvancedFilters}
-          loadedCount={listedCount}
-          onChange={setUrlFilters}
-          onClearAll={clearAllFilters}
-        />
+            {toolbar}
+          </>
+        )}
 
         {/* `min-h-0` for the same reason as the message list: Virtuoso's
             scroller is `height: 100%` and would otherwise floor this item at

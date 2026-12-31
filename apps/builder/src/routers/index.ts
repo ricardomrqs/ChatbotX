@@ -77,6 +77,11 @@ export const router = {
       default: m.conversionsAPI,
     })),
   ),
+  scheduledMessagesAPI: lazy(() =>
+    import("@/features/scheduled-messages/api").then((m) => ({
+      default: m.scheduledMessagesAPI,
+    })),
+  ),
   conversationsAPI: lazy(() =>
     import("@/features/conversations/api").then((m) => ({
       default: m.conversationsAPI,

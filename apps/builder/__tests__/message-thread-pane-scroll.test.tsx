@@ -35,6 +35,18 @@ vi.mock("@/features/messages/message-head", () => ({
   default: () => <div data-testid="head" />,
 }))
 
+vi.mock("@/features/office-inbox/office-message-head", () => ({
+  OfficeMessageHead: () => null,
+}))
+
+vi.mock("@/features/office-inbox/take-over-bar", () => ({
+  TakeOverBar: () => null,
+}))
+
+vi.mock("@/features/office-inbox/office-contact-panel", () => ({
+  OfficeContactPanel: () => null,
+}))
+
 vi.mock("@/features/messages/message-list", () => ({
   MessageList: () => <div data-testid="list" />,
 }))

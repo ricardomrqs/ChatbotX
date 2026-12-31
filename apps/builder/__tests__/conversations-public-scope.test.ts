@@ -48,7 +48,18 @@ const conversationService = {
   updateReadStatus: vi.fn(),
 }
 
+const getConversationOverview = vi.fn()
+const getConversationDaySummary = vi.fn()
+const closeConversations = vi.fn()
+const getIdleConversations = vi.fn()
+const listConversationCloseReasons = vi.fn()
+
 vi.mock("@chatbotx.io/business", () => ({
+  closeConversations,
+  getConversationDaySummary,
+  getConversationOverview,
+  getIdleConversations,
+  listConversationCloseReasons,
   reviewService: { findWithInboxByIds: vi.fn(async () => []) },
   AVATAR_HYDRATION_CHANNELS: new Set(["messenger", "instagram"]),
   conversationMemberScope: {
@@ -56,6 +67,7 @@ vi.mock("@chatbotx.io/business", () => ({
     allows: () => true,
     where: () => undefined,
   },
+  isBillingEnabled: () => false,
   workspaceApiTokenService: { findWorkspaceByTokenHash },
   isWorkspaceScheduledForDeletion,
   userQuotaService: { getAccessState },
@@ -260,5 +272,138 @@ describe("real router: conversations public API scope wiring", () => {
       orderMarkedAt: at,
       botPauseReason: "manual",
     })
+  })
+})
+
+describe("conversations.getOverview", () => {
+  const overview = {
+    days: 7,
+    counts: { bot: 1, assigned: 2, waiting: 3, archived: 4, newContacts: 5 },
+    tags: [{ id: "8", name: "Urgent", color: null, contacts: 2 }],
+  }
+  const read = () =>
+    call(
+      conversationsPublicRouter.getOverview,
+      { days: 7 },
+      {
+        context: {
+          headers: new Headers({ authorization: `Bearer ${TOKEN}` }),
+        } as never,
+      },
+    )
+
+  test("returns the token's workspace overview for the period", async () => {
+    findWorkspaceByTokenHash.mockResolvedValue(authResult(["inbox"]))
+    getConversationOverview.mockResolvedValue(overview)
+    await expect(read()).resolves.toEqual(overview)
+    expect(getConversationOverview).toHaveBeenCalledWith(
+      expect.objectContaining({ workspaceId: "ws-1", days: 7 }),
+    )
+  })
+
+  test("refuses a token without the scope", async () => {
+    getConversationOverview.mockClear()
+    findWorkspaceByTokenHash.mockResolvedValue(authResult(["broadcasts"]))
+    await expect(read()).rejects.toThrow()
+    expect(getConversationOverview).not.toHaveBeenCalled()
+  })
+})
+
+describe("conversations.getDaySummary", () => {
+  const summary = {
+    date: "2026-12-31",
+    newContacts: 2,
+    tags: [],
+    pipelines: [{ id: "9", name: "New cases", items: 1 }],
+  }
+  const read = (day: string) =>
+    call(
+      conversationsPublicRouter.getDaySummary,
+      { day },
+      {
+        context: {
+          headers: new Headers({ authorization: `Bearer ${TOKEN}` }),
+        } as never,
+      },
+    )
+
+  test("returns the day of the token's workspace", async () => {
+    findWorkspaceByTokenHash.mockResolvedValue(authResult(["inbox"]))
+    getConversationDaySummary.mockResolvedValue(summary)
+    await expect(read("yesterday")).resolves.toEqual(summary)
+    expect(getConversationDaySummary).toHaveBeenCalledWith(
+      expect.objectContaining({ workspaceId: "ws-1", day: "yesterday" }),
+    )
+    await expect(read("31/12/2026")).rejects.toThrow()
+  })
+
+  test("refuses a token without the scope", async () => {
+    getConversationDaySummary.mockClear()
+    findWorkspaceByTokenHash.mockResolvedValue(authResult(["broadcasts"]))
+    await expect(read("today")).rejects.toThrow()
+    expect(getConversationDaySummary).not.toHaveBeenCalled()
+  })
+})
+
+describe("conversations.close, listCloseReasons and listIdle", () => {
+  const options = {
+    context: {
+      headers: new Headers({ authorization: `Bearer ${TOKEN}` }),
+    } as never,
+  }
+  const idle = { total: 0, conversations: [] }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    conversationService.findByOrFail.mockResolvedValue({ id: "5" })
+    listConversationCloseReasons.mockResolvedValue(["No answer"])
+    getIdleConversations.mockResolvedValue(idle)
+  })
+
+  test("act on the token's workspace", async () => {
+    findWorkspaceByTokenHash.mockResolvedValue(authResult(["inbox"]))
+    await expect(
+      call(
+        conversationsPublicRouter.close,
+        { id: "5", reason: " No answer " },
+        options,
+      ),
+    ).resolves.toEqual({ success: true })
+    expect(closeConversations).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspaceId: "ws-1",
+        ids: ["5"],
+        reason: "No answer",
+      }),
+    )
+    await expect(
+      call(conversationsPublicRouter.listCloseReasons, undefined, options),
+    ).resolves.toEqual({ reasons: ["No answer"] })
+    await expect(
+      call(conversationsPublicRouter.listIdle, {}, options),
+    ).resolves.toEqual(idle)
+    expect(getIdleConversations).toHaveBeenCalledWith(
+      expect.objectContaining({ workspaceId: "ws-1", days: 7, limit: 20 }),
+    )
+  })
+
+  test("refuse an empty reason", async () => {
+    findWorkspaceByTokenHash.mockResolvedValue(authResult(["inbox"]))
+    await expect(
+      call(conversationsPublicRouter.close, { id: "5", reason: " " }, options),
+    ).rejects.toThrow()
+    expect(closeConversations).not.toHaveBeenCalled()
+  })
+
+  test("refuse a token without the scope", async () => {
+    findWorkspaceByTokenHash.mockResolvedValue(authResult(["broadcasts"]))
+    await expect(
+      call(conversationsPublicRouter.close, { id: "5", reason: "x" }, options),
+    ).rejects.toThrow()
+    await expect(
+      call(conversationsPublicRouter.listIdle, {}, options),
+    ).rejects.toThrow()
+    expect(closeConversations).not.toHaveBeenCalled()
+    expect(getIdleConversations).not.toHaveBeenCalled()
   })
 })

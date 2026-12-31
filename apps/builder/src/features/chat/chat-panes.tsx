@@ -14,6 +14,10 @@ import { isConversationActive } from "../conversations/utils/bot-state"
 import { MessageInput } from "../messages/components/message-input"
 import MessageHead from "../messages/message-head"
 import { MessageList } from "../messages/message-list"
+import { OfficeContactPanel } from "../office-inbox/office-contact-panel"
+import { useOfficeInbox } from "../office-inbox/office-inbox-provider"
+import { OfficeMessageHead } from "../office-inbox/office-message-head"
+import { TakeOverBar } from "../office-inbox/take-over-bar"
 import { useChatStore } from "./store/chat-store-provider"
 
 /**
@@ -85,6 +89,7 @@ export function MessageThreadPane({
   workspaceId: string
 }) {
   const t = useTranslations()
+  const isOffice = useOfficeInbox() !== null
   const threadReadHandlers = useThreadReadTracking(activeConversation)
   const activeListConversation = useChatStore((state) =>
     activeConversation
@@ -109,14 +114,21 @@ export function MessageThreadPane({
           className="flex h-full min-h-0 w-full flex-col"
           {...threadReadHandlers}
         >
-          <MessageHead onBack={onBack} onOpenContact={onOpenContact} />
-          {isConversationActive(activeConversation) && !isThreadOnStandby && (
-            <DisableBotPopover
-              conversation={activeConversation}
-              workspaceId={workspaceId}
-            />
+          {isOffice ? (
+            <OfficeMessageHead onBack={onBack} onOpenContact={onOpenContact} />
+          ) : (
+            <MessageHead onBack={onBack} onOpenContact={onOpenContact} />
           )}
+          {!isOffice &&
+            isConversationActive(activeConversation) &&
+            !isThreadOnStandby && (
+              <DisableBotPopover
+                conversation={activeConversation}
+                workspaceId={workspaceId}
+              />
+            )}
           <MessageList />
+          {isOffice && <TakeOverBar />}
           <MessageInput />
         </div>
       )}
@@ -150,20 +162,22 @@ export function ContactDetailPane({
   workspaceId: string
 }) {
   const t = useTranslations()
+  const isOffice = useOfficeInbox() !== null
+  const panel = activeConversation && (
+    <ContactInboxPanel
+      activeConversationId={activeConversation.id}
+      canOpenBroadcasts={canOpenBroadcasts}
+      canViewEmailAndPhone={canViewEmailAndPhone}
+      workspaceId={workspaceId}
+    />
+  )
 
   return (
     <>
       {isResolvingConversation && (
         <Loader2Icon className="mx-auto my-4 animate-spin" />
       )}
-      {activeConversation && (
-        <ContactInboxPanel
-          activeConversationId={activeConversation.id}
-          canOpenBroadcasts={canOpenBroadcasts}
-          canViewEmailAndPhone={canViewEmailAndPhone}
-          workspaceId={workspaceId}
-        />
-      )}
+      {panel && isOffice ? <OfficeContactPanel details={panel} /> : panel}
       {shouldShowEmptyState && (
         <PaneEmptyState
           description={t("messages.selectConversationContactDescription")}

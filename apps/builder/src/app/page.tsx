@@ -14,7 +14,7 @@ import { getTranslations } from "next-intl/server"
 import type { SearchParams } from "nuqs/server"
 import { ExpiredBanner } from "@/components/expired-banner"
 import { WorkspaceDeletionPendingToast } from "@/components/workspace-deletion-pending-toast"
-import { isCloud } from "@/env"
+import { env, isCloud } from "@/env"
 import { AiCreditReport } from "@/features/ai-credit-usage/components/report"
 import { AccountRail } from "@/features/workspaces/components/account-rail"
 import { DeletedWorkspaces } from "@/features/workspaces/components/deleted-workspaces"
@@ -73,6 +73,17 @@ export default async function MainPage({
     if (workspace) {
       redirect(`/space/${workspace.id}/dashboard`)
     }
+  }
+
+  // The office has one workspace: its shortcut opens there, not on a list of one.
+  const [onlyWorkspace, ...otherWorkspaces] = allWorkspaces
+  if (
+    env.OFFICE_INBOX &&
+    tab === "workspaces" &&
+    onlyWorkspace &&
+    otherWorkspaces.length === 0
+  ) {
+    redirect(`/space/${onlyWorkspace.id}`)
   }
 
   // Plan + usage limits apply only where the deployment bills its users (cloud,

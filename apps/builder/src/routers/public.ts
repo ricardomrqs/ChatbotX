@@ -125,6 +125,7 @@ import { reflinksPublicRouter } from "@/features/reflinks/api/public"
 import { responseSlaPublicRouter } from "@/features/response-sla/api/public"
 import { reviewsPublicRouter } from "@/features/reviews/api/public"
 import { savedRepliesPublicRouter } from "@/features/saved-replies/api/public"
+import { scheduledMessagesPublicRouter } from "@/features/scheduled-messages/api/public"
 import { sequencesPublicRouter } from "@/features/sequences/api/public"
 import { commentAutomationsPublicRouter } from "@/features/shared/comment-automation/api/public"
 import { shopifyPublicRouter } from "@/features/shopify/api/public"
@@ -249,6 +250,7 @@ export const publicRouter = {
   me: mePublicRouter,
   mediaLibrary: mediaLibraryPublicRouter,
   messages: messagesPublicRouter,
+  scheduledMessages: scheduledMessagesPublicRouter,
   metaCapiEvents: metaCapiEventsPublicRouter,
   messengerChannels: messengerChannelsPublicRouter,
   messengerPersonas: messengerPersonasPublicRouter,

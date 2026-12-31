@@ -54,6 +54,13 @@ vi.mock("react-virtuoso", () => ({
   ),
 }))
 // Parts of the pane that have nothing to do with the filters.
+vi.mock("@/features/office-inbox/selection-bar", () => ({
+  SelectionBar: () => null,
+}))
+vi.mock("@/features/office-inbox/office-conversation-item", () => ({
+  OfficeConversationItem: () => null,
+}))
+
 vi.mock("../src/features/conversations/conversation-item", () => ({
   default: ({ conversation }: { conversation: { id: string } }) => (
     <span>{conversation.id}</span>

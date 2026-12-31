@@ -6,6 +6,7 @@ import { WorkflowIcon } from "lucide-react"
 import { useTranslations } from "next-intl"
 import type { ReactElement, ReactNode } from "react"
 import { SelectFlowDialog } from "@/features/flows/components/select-flow-dialog"
+import { useOfficeInbox } from "@/features/office-inbox/office-inbox-provider"
 import SavedReplyManage from "@/features/saved-replies/saved-reply-manage"
 import type { SavedReplyResource } from "@/features/saved-replies/schema/resource"
 import { CreateAppointmentDialogTrigger } from "./create-appointment-trigger"
@@ -66,6 +67,8 @@ export const InputMenu = ({
   manualCapiSignal,
   bypassThreadControlLock,
 }: InputMenuProps) => {
+  // The office keeps its agenda in the CRM and sells nothing in the chat.
+  const isOffice = useOfficeInbox() !== null
   // From the conversation's kind, not from the post fetch: the post can be
   // loading or fail to load and the thread is still a comment thread. A review
   // thread is a public thread too: a flow, a product, a post or a booking link
@@ -101,9 +104,10 @@ export const InputMenu = ({
           </Button>
         </SendFlowDialogTrigger>
       )}
-      {!isPublicThread && manualCapiSignal}
+      {!(isPublicThread || isOffice) && manualCapiSignal}
       {!isPublicThread &&
         canSendProducts &&
+        !isOffice &&
         channel.success &&
         contactInbox && (
           <SendProductsDialogTrigger
@@ -118,7 +122,7 @@ export const InputMenu = ({
           inboxId={contactInbox.inboxId}
         />
       )}
-      {!isPublicThread && canSendBookingLink && contactInbox && (
+      {!isPublicThread && canSendBookingLink && !isOffice && contactInbox && (
         <CreateAppointmentDialogTrigger
           bypassThreadControlLock={bypassThreadControlLock}
           inboxId={contactInbox.inboxId}

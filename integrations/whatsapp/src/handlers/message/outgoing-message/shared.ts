@@ -20,6 +20,7 @@ import {
   Interactive,
   ListSection,
   Text,
+  type Video,
 } from "whatsapp-api-js/messages"
 import type { ClientMessage } from "whatsapp-api-js/types"
 import { logger } from "../../../lib/logger"
@@ -199,7 +200,7 @@ function chunkList<T>(items: T[], size: number): T[][] {
 function buildReplyMessages(props: {
   replies: WhatsappReplyButton[]
   bodyText: string
-  media?: Image
+  media?: Image | Video
   footer?: Footer
 }): ClientMessage[] {
   const { replies, bodyText, media, footer } = props
@@ -299,7 +300,7 @@ export function buildWhatsappButtonMessages(props: {
   quickReplies?: MessageButtonTemplate[]
   metadata?: MetadataPayload
   bodyText: string
-  media?: Image
+  media?: Image | Video
   footer?: Footer
   /** Only a link button's magic-link code carries this — see `normalizeRawButton`. */
   contactInboxId?: string

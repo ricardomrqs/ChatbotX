@@ -215,6 +215,9 @@ export type PlatformAiCredentialModel = PlatformAiProviderModel & {
 }
 export type PlatformAiUsageDailyModel =
   typeof schema.platformAiUsageDailyModel.$inferSelect
+export type ScheduledMessageModel =
+  typeof schema.scheduledMessageModel.$inferSelect
+
 export type ContactNoteModel = typeof schema.contactNoteModel.$inferSelect
 export type InboxTeamModel = typeof schema.inboxTeamModel.$inferSelect
 export type ResponseSlaPolicyModel =
