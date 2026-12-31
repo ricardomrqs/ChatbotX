@@ -1,8 +1,11 @@
 import {
+  closeConversations,
   conversationMemberScope,
   conversationService,
   getConversationDaySummary,
   getConversationOverview,
+  getIdleConversations,
+  listConversationCloseReasons,
 } from "@chatbotx.io/business"
 import { ChatbotXException } from "@chatbotx.io/business/errors"
 import { resyncConversationMessages } from "@chatbotx.io/channel-registry/coexist/contact-resync"
@@ -40,6 +43,12 @@ import {
 } from "../queries/list-conversations.query"
 import { listConversationParticipants } from "../queries/list-participants.query"
 import { listWebsiteSources } from "../queries/list-website-sources.query"
+import {
+  closeReason,
+  closeReasonsResponse,
+  idleConversationsRequest,
+  idleConversationsResponse,
+} from "../schema/close"
 import {
   conversationDaySummaryRequest,
   conversationDaySummaryResponse,
@@ -317,6 +326,45 @@ export const conversationsPublicRouter = {
         }),
     ),
 
+  listIdle: workspaceTokenAuthAPI
+    .route({
+      method: "GET",
+      path: "/v1/conversations/idle",
+      summary: "List idle conversations",
+      description:
+        "Open direct conversations with no activity for `days`, the longest idle first. Use it to find who was left without an answer or stopped answering, then write to them or end the conversation with `conversations.close`.",
+      tags: ["Conversations"],
+    })
+    .input(idleConversationsRequest)
+    .output(idleConversationsResponse)
+    .errors(possibleErrorsOnFindingResource)
+    .handler(
+      async ({ context, input }) =>
+        await getIdleConversations({
+          ...input,
+          workspaceId: context.workspace.id,
+          includeEmailAndPhone: callerCanViewEmailAndPhone(context),
+          scope: await conversationScopeForCaller(context),
+        }),
+    ),
+
+  listCloseReasons: workspaceTokenAuthAPI
+    .route({
+      method: "GET",
+      path: "/v1/conversations/close-reasons",
+      summary: "List conversation close reasons",
+      description:
+        "The reasons the workspace uses to end a conversation, for `reason` of `conversations.close`.",
+      tags: ["Conversations"],
+    })
+    .output(closeReasonsResponse)
+    .errors(possibleErrorsOnFindingResource)
+    .handler(async ({ context }) => ({
+      reasons: await listConversationCloseReasons({
+        workspaceId: context.workspace.id,
+      }),
+    })),
+
   listWebsiteSources: workspaceTokenAuthAPI
     .route({
       method: "GET",
@@ -431,6 +479,30 @@ export const conversationsPublicRouter = {
           triggerHandler: "archiveConversationAction",
           triggerType: "conversation_archived",
         },
+      })
+      return { success: true as const }
+    }),
+
+  close: workspaceTokenAuthAPI
+    .route({
+      method: "POST",
+      path: "/v1/conversations/{id}/close",
+      summary: "Close conversation",
+      description:
+        "Ends the conversation: tags the contact with the reason (replacing the reason of an earlier close), lets the bot answer again and archives it. The assignee stays, so a contact who comes back goes to whoever answered before. Sends nothing to the contact. Use `conversations.archive` to archive without a reason.",
+      tags: ["Conversations"],
+    })
+    .input(conversationIdPathParam.extend({ reason: closeReason }))
+    .output(successResponse)
+    .errors(possibleErrorsOnMutatingResource)
+    .handler(async ({ context, input }) => {
+      await assertConversationAccessForCaller(context, input.id)
+      await closeConversations({
+        workspaceId: context.workspace.id,
+        ids: [input.id],
+        reason: input.reason,
+        userId: context.member?.userId,
+        triggerHandler: "closeConversationsAction",
       })
       return { success: true as const }
     }),

@@ -20780,7 +20780,14 @@
     "bulkError": "Could not change the conversations. Try again.",
     "signature": "Sign with my name",
     "signatureOn": "Signature on: messages go out with your name",
-    "signatureOff": "Sign messages with my name"
+    "signatureOff": "Sign messages with my name",
+    "close": "Close",
+    "closeReason": "How did it end?",
+    "closeNoReason": "Archive without a reason",
+    "closeAskRating": "Ask the contact for a rating",
+    "closeRatingError": "Couldn't ask for the rating. The conversation is still open.",
+    "closeError": "Couldn't close the conversation. Try again.",
+    "closeDone": "Conversation closed. It comes back if the person writes."
   },
   "officeShell": {
     "home": "Home",
@@ -20828,7 +20835,11 @@
     "dayTitle": "Day summary",
     "dayContacts": "New contacts",
     "dayOrigins": "Where they came from: {origins}.",
-    "dayNoOrigins": "No new contact with a known origin."
+    "dayNoOrigins": "No new contact with a known origin.",
+    "endingsTitle": "How they ended, in {days} days",
+    "endingsEmpty": "When you close a conversation with a reason, it shows here.",
+    "idleTitle": "{count, plural, =0 {No messages for over 7 days} one {No messages for over 7 days (#)} other {No messages for over 7 days (#)}}",
+    "idleEmpty": "No open conversation is idle."
   },
   "scheduledMessages": {
     "title": "Scheduled messages",

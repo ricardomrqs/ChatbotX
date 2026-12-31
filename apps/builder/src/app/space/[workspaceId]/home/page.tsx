@@ -2,6 +2,7 @@ import {
   conversationMemberScope,
   getConversationDaySummary,
   getConversationOverview,
+  getIdleConversations,
   workspaceMemberService,
 } from "@chatbotx.io/business"
 import { getIdFromParams } from "@chatbotx.io/utils"
@@ -20,6 +21,8 @@ import { getCurrentUserAndTargetWorkspace } from "@/lib/auth/utils"
 import { conversationScopeForCaller } from "@/lib/public-api/member-scope"
 
 const WAITING_ROWS = 6
+const IDLE_DAYS = 7
+const IDLE_ROWS = 20
 const NOON = 12
 const EVENING = 18
 
@@ -72,33 +75,42 @@ export default async function HomePage({
     member: targetWorkspaceMember,
     user,
   })
-  const [t, daySummary, overview, waiting, memberIds] = await Promise.all([
-    getTranslations("officeShell"),
-    getConversationDaySummary({
-      workspaceId,
-      timezone: targetWorkspace.timezone,
-      day,
-      scope,
-    }),
-    getConversationOverview({
-      workspaceId,
-      days,
-      scope,
-    }),
-    listConversations(
-      {
+  const [t, daySummary, overview, waiting, memberIds, idle] = await Promise.all(
+    [
+      getTranslations("officeShell"),
+      getConversationDaySummary({
         workspaceId,
-        botCategory: "human",
-        assignedIds: ["unassigned"],
-        perPage: WAITING_ROWS,
-      },
-      {
+        timezone: targetWorkspace.timezone,
+        day,
+        scope,
+      }),
+      getConversationOverview({
+        workspaceId,
+        days,
+        scope,
+      }),
+      listConversations(
+        {
+          workspaceId,
+          botCategory: "human",
+          assignedIds: ["unassigned"],
+          perPage: WAITING_ROWS,
+        },
+        {
+          includeEmailAndPhone: contactScope.canViewEmailAndPhone,
+          scopeWhere: conversationMemberScope.where(scope),
+        },
+      ),
+      workspaceMemberService.listUserIdsByWorkspaceId({ workspaceId }),
+      getIdleConversations({
+        workspaceId,
+        days: IDLE_DAYS,
+        limit: IDLE_ROWS,
         includeEmailAndPhone: contactScope.canViewEmailAndPhone,
-        scopeWhere: conversationMemberScope.where(scope),
-      },
-    ),
-    workspaceMemberService.listUserIdsByWorkspaceId({ workspaceId }),
-  ])
+        scope,
+      }),
+    ],
+  )
 
   const hour = hourIn(targetWorkspace.timezone)
   const name = user.name || targetWorkspace.name
@@ -113,6 +125,7 @@ export default async function HomePage({
       day={day}
       daySummary={daySummary}
       greeting={greeting}
+      idle={idle}
       memberIds={memberIds}
       overview={overview}
       waiting={(waiting as ListConversationsResponse).data}

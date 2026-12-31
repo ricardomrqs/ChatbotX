@@ -119,6 +119,9 @@ for (const [name, color] of [
   ["Urgente", "#dc2626"],
   ["Cliente", "#15803d"],
   ["Primeiro contato", "#1d4ed8"],
+  // O botão "Encerrar" da caixa de entrada oferece os motivos que começam assim.
+  ...e.encerramento.motivos.map((m) => [`Encerrada: ${m}`, "#475569"]),
+  ...e.encerramento.nota.opcoes.map((n) => [`Nota: ${n}`, "#a16207"]),
   ...e.acidentes.fluxos.map((f) => [f.nome, "#6b7280"]),
   ...e.areas.map((a) => [a.etiqueta, "#6b7280"]),
 ]) {
@@ -1113,14 +1116,18 @@ const meuProcesso = await publicar("Andamento do meu processo", m)
 
 // ---------- vídeos que a pessoa pede ou a equipe manda pela caixa de entrada ----------
 const pedidosDeVideo = []
-for (const [lugar, { nome, palavras }] of Object.entries(e.videos)) {
+for (const [lugar, { nome, palavras, semVideo }] of Object.entries(e.videos)) {
   if (!palavras) {
     continue
   }
   const name = `Vídeo: ${nome}`
-  if (videos[lugar]) {
+  if (videos[lugar] || semVideo) {
     const f = criarFluxo()
-    f.video(lugar, 0, 0)
+    if (videos[lugar]) {
+      f.video(lugar, 0, 0)
+    } else {
+      f.mensagem("texto", nome, 0, 0, semVideo)
+    }
     pedidosDeVideo.push([await publicar(name, f), "is", palavras])
     continue
   }
@@ -1138,6 +1145,57 @@ for (const [lugar, { nome, palavras }] of Object.entries(e.videos)) {
     }
   }
 }
+
+// ---------- fim do atendimento ----------
+// O botão "Encerrar" manda este fluxo quando a equipe marca "Pedir uma nota" (o nome não pode mudar).
+const { nota: avaliacao, agradecimento } = e.encerramento
+const n = criarFluxo()
+const notas = avaliacao.opcoes.map((nota) => `Nota: ${nota}`)
+n.menu(
+  "nota",
+  "Como foi?",
+  0,
+  0,
+  avaliacao.pergunta,
+  avaliacao.opcoes.map((nota) => [
+    nota,
+    avaliacao.chamaEquipe.includes(nota) ? "ruim" : "obrigado",
+    [
+      n.passo("removeContactTag", {
+        tags: notas.filter((outra) => outra !== `Nota: ${nota}`),
+      }),
+      n.etiqueta(`Nota: ${nota}`),
+    ],
+  ]),
+  "equipe",
+  false,
+)
+n.mensagem("obrigado", "Obrigado", 360, -120, avaliacao.obrigado, "arquiva")
+n.acao("arquiva", "Arquivar de novo", 720, -120, [
+  n.passo("archiveConversation", {}),
+])
+n.mensagem("ruim", "Obrigado por contar", 360, 120, avaliacao.ruim, "equipe")
+passarParaEquipe(n, 720, 120)
+await publicar("Nota do atendimento", n)
+
+// Um "obrigado" solto, depois do fim, não recomeça as perguntas.
+const g = criarFluxo()
+g.mensagem("a", "Agradecimento", 0, 0, agradecimento.texto)
+const obrigado = await publicar("Agradecimento", g)
+
+// ---------- alguém se passando pelo escritório ----------
+const alerta = criarFluxo()
+alerta.mensagem("aviso", "Não pague nada", 0, 0, e.golpe.texto, "urgente")
+alerta.acao(
+  "urgente",
+  "Marcar como urgente",
+  360,
+  0,
+  [alerta.etiqueta("Urgente")],
+  "equipe",
+)
+passarParaEquipe(alerta, 720, 0)
+const golpe = await publicar("Alerta de golpe", alerta)
 
 // ---------- quem chega por um anúncio ----------
 // O anúncio abre o WhatsApp com uma mensagem pronta ("Vim do Google e quero saber sobre ...").
@@ -1262,6 +1320,8 @@ const regras = await list("/keywords?type=inbound")
 for (const [flowId, operator, values] of [
   [endereco, "is", e.palavras.endereco],
   [pessoa, "contains", e.palavras.equipe],
+  [golpe, "contains", e.golpe.palavras],
+  [obrigado, "is", agradecimento.palavras],
   [meuProcesso, "contains", e.andamento.palavras],
   ...entradas,
   ...pedidosDeVideo,

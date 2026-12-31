@@ -598,7 +598,8 @@
         "como sei que não é golpe?",
         "como sei que nao e golpe",
         "como sei que nao e golpe?"
-      ]
+      ],
+      "semVideo": "Para confirmar que você está falando com a Bessa Advocacia, ligue para o telefone que está no site: https://www.bessaadvocacia.com.br\n\nNa dúvida, não pague nada antes de falar com o escritório por telefone."
     },
     "comoAssinar": {
       "nome": "Como assinar",
@@ -647,5 +648,63 @@
         "palavras": ["indenização", "indenizacao"]
       }
     ]
+  },
+  "encerramento": {
+    "motivos": [
+      "Virou cliente",
+      "Dúvida respondida",
+      "Não quis seguir",
+      "Caso fora da área",
+      "Sem resposta",
+      "Engano ou propaganda"
+    ],
+    "nota": {
+      "pergunta": "O seu atendimento foi encerrado. Como foi para você? A sua resposta ajuda o escritório a melhorar.",
+      "opcoes": ["Bom", "Regular", "Ruim"],
+      "chamaEquipe": ["Ruim"],
+      "obrigado": "Obrigado pela resposta! Se precisar, é só escrever por aqui.",
+      "ruim": "Obrigado por contar. O advogado vai ler a sua resposta."
+    },
+    "agradecimento": {
+      "palavras": [
+        "obrigado",
+        "obrigado!",
+        "obrigada",
+        "obrigada!",
+        "muito obrigado",
+        "muito obrigado!",
+        "muito obrigada",
+        "muito obrigada!",
+        "valeu",
+        "valeu!",
+        "ok obrigado",
+        "ok obrigada",
+        "ok, obrigado",
+        "ok, obrigada"
+      ],
+      "texto": "Nós é que agradecemos! Se precisar, é só escrever por aqui."
+    }
+  },
+  "golpe": {
+    "palavras": [
+      "falso advogado",
+      "se passando por advogado",
+      "se passando pelo advogado",
+      "se passando pelo escritório",
+      "se passando pelo escritorio",
+      "em nome do escritório",
+      "em nome do escritorio",
+      "pix para o escritório",
+      "pix para o escritorio",
+      "pix do escritório",
+      "pix do escritorio",
+      "vocês pediram pix",
+      "voces pediram pix",
+      "vocês me pediram pix",
+      "voces me pediram pix",
+      "outro número do escritório",
+      "outro numero do escritorio"
+    ],
+    "texto": "Atenção: na dúvida, não pague nada, não passe senhas nem códigos e não clique em links.\n\nLigue antes para o escritório pelo telefone que está no site, digitando o número você mesmo: https://www.bessaadvocacia.com.br\n\nSe puder, mande aqui uma foto da mensagem que você recebeu. A equipe já foi avisada."
   }
 }

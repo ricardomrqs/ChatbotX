@@ -14,6 +14,7 @@ import { contactDisplayName } from "@/features/contacts/lib/contact-display-name
 import { useAvatarUrl } from "@/features/contacts/utils"
 import { ConversationAction } from "@/features/conversations/conversation-action"
 import type { ListConversationItemResource } from "@/features/conversations/schema/resource"
+import { CloseButton } from "./close-button"
 import { toneOf } from "./lib/tone-of"
 import { ResponderMenu } from "./responder-menu"
 
@@ -74,6 +75,7 @@ function Head({
         </p>
       </div>
       <ResponderMenu conversation={conversation} />
+      <CloseButton conversation={conversation} key={conversation.id} />
       {onOpenContact && (
         <Button
           aria-label={t("fields.contact.label")}

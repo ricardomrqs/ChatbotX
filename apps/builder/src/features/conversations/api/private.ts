@@ -1,6 +1,7 @@
 import {
   conversationService,
   getConversationOverview,
+  listConversationCloseReasons,
   listInboxMembership,
   tagService,
 } from "@chatbotx.io/business"
@@ -26,6 +27,10 @@ import {
 import { listConversationParticipants } from "../queries/list-participants.query"
 import { listWebsiteSources } from "../queries/list-website-sources.query"
 import { assignConversationSchema, disableBotRequest } from "../schema/action"
+import {
+  closeReasonsPrivateRequest,
+  closeReasonsResponse,
+} from "../schema/close"
 import {
   conversationOverviewPrivateRequest,
   conversationOverviewResponse,
@@ -152,6 +157,20 @@ export const conversationsAuthenticatedAPI = {
           ),
         }),
     ),
+
+  listCloseReasonsAuthenticatedAPI: authorizedAPI
+    .route({
+      method: "GET",
+      path: "/workspaces/{workspaceId}/conversations/close-reasons",
+      summary: "List conversation close reasons",
+      tags: ["Conversations"],
+    })
+    .input(closeReasonsPrivateRequest)
+    .use(workspaceAuthorizedMidddleware, (input) => input.workspaceId)
+    .output(closeReasonsResponse)
+    .handler(async ({ input }) => ({
+      reasons: await listConversationCloseReasons(input),
+    })),
 
   getOverviewAuthenticatedAPI: authorizedAPI
     .route({

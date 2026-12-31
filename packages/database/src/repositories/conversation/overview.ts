@@ -9,6 +9,7 @@ import {
   type SQL,
   sql,
 } from "../../client"
+import { isDirectConversationSql } from "../../queries/conversation"
 import { contactModel } from "../../schema/contact"
 import { contactsToTagsModel } from "../../schema/contact-to-tag"
 import { conversationModel } from "../../schema/conversation"
@@ -38,6 +39,16 @@ export type ConversationDayPipeline = {
   id: string
   name: string
   items: number
+}
+
+export type IdleConversation = {
+  id: string
+  contactId: string
+  fullName: string | null
+  phoneNumber: string | null
+  email: string | null
+  /** Last message or other activity. */
+  lastActivityAt: Date
 }
 
 type OverviewInput = {
@@ -162,4 +173,42 @@ export async function countNewItemsByPipeline(
     .where(eq(pipelineModel.workspaceId, input.workspaceId))
     .groupBy(pipelineModel.id)
     .orderBy(pipelineModel.id)
+}
+
+/** Open direct conversations with no activity since `before`, the longest idle first, and how many there are. */
+export async function listIdleConversations({
+  before,
+  limit,
+  ...input
+}: Pick<OverviewInput, "workspaceId" | "scope"> & {
+  before: Date
+  limit: number
+}): Promise<{ total: number; conversations: IdleConversation[] }> {
+  const activity = sql<Date>`COALESCE(${conversationModel.lastActivityAt}, ${conversationModel.createdAt})`
+  const rows = await db
+    .select({
+      id: conversationModel.id,
+      contactId: conversationModel.contactId,
+      fullName: contactModel.fullName,
+      phoneNumber: contactModel.phoneNumber,
+      email: contactModel.email,
+      lastActivityAt: activity.mapWith(conversationModel.createdAt),
+      total: sql<number>`cast(count(*) OVER () as int)`,
+    })
+    .from(conversationModel)
+    .innerJoin(contactModel, eq(contactModel.id, conversationModel.contactId))
+    .where(
+      and(
+        listed(input),
+        isNull(conversationModel.archivedAt),
+        isDirectConversationSql(conversationModel.sourceId),
+        lt(activity, before),
+      ),
+    )
+    .orderBy(activity, conversationModel.id)
+    .limit(limit)
+  return {
+    total: rows[0]?.total ?? 0,
+    conversations: rows.map(({ total: _, ...conversation }) => conversation),
+  }
 }

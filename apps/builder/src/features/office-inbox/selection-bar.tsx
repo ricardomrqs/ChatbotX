@@ -7,24 +7,19 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@chatbotx.io/ui/components/ui/dropdown-menu"
-import {
-  ArchiveIcon,
-  BotIcon,
-  Loader2Icon,
-  TagIcon,
-  UserIcon,
-  XIcon,
-} from "lucide-react"
+import { BotIcon, Loader2Icon, TagIcon, UserIcon, XIcon } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useState } from "react"
 import { toast } from "sonner"
 import { addContactTagAction } from "@/features/contacts/actions/add-contact-tag.action"
 import { archiveConversationAction } from "@/features/conversations/actions/archive-conversation.action"
 import { assignConversationAction } from "@/features/conversations/actions/assign-conversation.action"
+import { closeConversationsAction } from "@/features/conversations/actions/close-conversations.action"
 import { disableBotAction } from "@/features/conversations/actions/disable-bot.action"
 import { enableBotAction } from "@/features/conversations/actions/enable-bot.action"
 import { useTags } from "@/features/tags/provider/tag-hook"
 import { useWorkspaceId } from "@/hooks/routing"
+import { CloseMenu } from "./close-menu"
 import { MEMBER_RESPONDS_BOT_PAUSE } from "./lib/responder"
 import { type SelectedConversation, useSelectionStore } from "./selection-store"
 import { useMemberNames } from "./use-member-names"
@@ -189,18 +184,16 @@ export function SelectionBar({
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-        <Button
+        <CloseMenu
           disabled={isDisabled}
-          onClick={() =>
-            run(() => archiveConversationAction(workspaceId, { ids }))
+          onClose={(reason) =>
+            run(() =>
+              reason === null
+                ? archiveConversationAction(workspaceId, { ids })
+                : closeConversationsAction(workspaceId, { ids, reason }),
+            )
           }
-          size="sm"
-          type="button"
-          variant="outline"
-        >
-          <ArchiveIcon aria-hidden />
-          {t("bulkArchive")}
-        </Button>
+        />
       </div>
     </div>
   )

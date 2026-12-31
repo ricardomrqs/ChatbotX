@@ -10,7 +10,11 @@ import {
 import Link from "next/link"
 import { getFormatter, getTranslations } from "next-intl/server"
 import type { ReactNode } from "react"
-import { contactDisplayName } from "@/features/contacts/lib/contact-display-name"
+import {
+  type ContactNameSource,
+  contactDisplayName,
+} from "@/features/contacts/lib/contact-display-name"
+import type { IdleConversationsResource } from "@/features/conversations/schema/close"
 import type {
   ConversationDaySummaryResource,
   ConversationOverviewResource,
@@ -22,6 +26,7 @@ import {
 } from "@/features/office-inbox/lib/conversation-state"
 import { toneOf } from "@/features/office-inbox/lib/tone-of"
 import { OFFICE_STATE_VISUALS } from "@/features/office-inbox/state-visuals"
+import { splitEndingTags } from "./lib/ending-tags"
 import { splitOriginTags } from "./lib/origin-tags"
 import { progressOf } from "./lib/progress-tags"
 
@@ -44,6 +49,7 @@ export async function OfficeHome({
   day,
   daySummary,
   greeting,
+  idle,
   memberIds,
   overview,
   waiting,
@@ -52,6 +58,8 @@ export async function OfficeHome({
   day: HomeDay
   daySummary: ConversationDaySummaryResource
   greeting: ReactNode
+  /** Open conversations nobody wrote in for a while. */
+  idle: IdleConversationsResource
   memberIds: readonly string[]
   overview: ConversationOverviewResource
   /** The conversations waiting the longest. */
@@ -60,7 +68,8 @@ export async function OfficeHome({
 }) {
   const t = await getTranslations("officeShell")
   const { counts, days, tags } = overview
-  const { origins, others } = splitOriginTags(tags)
+  const { origins, others: otherTags } = splitOriginTags(tags)
+  const { endings, others } = splitEndingTags(otherTags)
   const waitingUrl = inboxUrlOfState(workspaceId, "waiting", memberIds)
 
   return (
@@ -115,42 +124,78 @@ export async function OfficeHome({
       />
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <section className={CARD}>
-          <div className="flex items-center justify-between gap-3 border-b px-5 py-3.5">
-            <h2 className="font-bold text-lg">{t("waitingTitle")}</h2>
-            {waiting.length > 0 && (
-              <Link
-                className="font-medium text-primary text-sm hover:underline"
-                href={waitingUrl}
-              >
-                {t("seeAll")}
-              </Link>
+        <div className="space-y-4">
+          <section className={CARD}>
+            <div className="flex items-center justify-between gap-3 border-b px-5 py-3.5">
+              <h2 className="font-bold text-lg">{t("waitingTitle")}</h2>
+              {waiting.length > 0 && (
+                <Link
+                  className="font-medium text-primary text-sm hover:underline"
+                  href={waitingUrl}
+                >
+                  {t("seeAll")}
+                </Link>
+              )}
+            </div>
+            {waiting.length === 0 ? (
+              <p className="flex items-center gap-2.5 px-5 py-8 text-muted-foreground text-sm">
+                <CheckCheckIcon aria-hidden className="size-5" />
+                {t("waitingEmpty")}
+              </p>
+            ) : (
+              <ul className="divide-y">
+                {waiting.map((conversation) => (
+                  <WaitingRow
+                    conversation={conversation}
+                    key={conversation.id}
+                    label={t("answer")}
+                    workspaceId={workspaceId}
+                  />
+                ))}
+              </ul>
             )}
-          </div>
-          {waiting.length === 0 ? (
-            <p className="flex items-center gap-2.5 px-5 py-8 text-muted-foreground text-sm">
-              <CheckCheckIcon aria-hidden className="size-5" />
-              {t("waitingEmpty")}
-            </p>
-          ) : (
-            <ul className="divide-y">
-              {waiting.map((conversation) => (
-                <WaitingRow
-                  conversation={conversation}
-                  key={conversation.id}
-                  label={t("answer")}
-                  workspaceId={workspaceId}
-                />
-              ))}
-            </ul>
-          )}
-        </section>
+          </section>
+          <section className={CARD}>
+            <h2 className="border-b px-5 py-3.5 font-bold text-lg">
+              {t("idleTitle", { count: idle.total })}
+            </h2>
+            {idle.conversations.length === 0 ? (
+              <p className="px-5 py-6 text-muted-foreground text-sm">
+                {t("idleEmpty")}
+              </p>
+            ) : (
+              <ul className="max-h-96 divide-y overflow-y-auto">
+                {idle.conversations.map(
+                  ({ id, lastActivityAt, ...contact }) => (
+                    <WaitingRow
+                      conversation={{
+                        id,
+                        contactId: contact.contactId,
+                        contact,
+                        lastActivityAt,
+                      }}
+                      key={id}
+                      label={t("see")}
+                      workspaceId={workspaceId}
+                    />
+                  ),
+                )}
+              </ul>
+            )}
+          </section>
+        </div>
 
         <div className="space-y-4">
           <Bars
             empty={t("originsEmpty")}
             tags={origins}
             title={t("originsTitle")}
+            workspaceId={workspaceId}
+          />
+          <Bars
+            empty={t("endingsEmpty")}
+            tags={endings}
+            title={t("endingsTitle", { days })}
             workspaceId={workspaceId}
           />
           <Bars
@@ -401,7 +446,12 @@ async function WaitingRow({
   label,
   workspaceId,
 }: {
-  conversation: ListConversationItemResource
+  conversation: Pick<
+    ListConversationItemResource,
+    "contactId" | "id" | "lastActivityAt"
+  > & {
+    contact?: (ContactNameSource & { tagPreview?: { name: string }[] }) | null
+  }
   label: string
   workspaceId: string
 }) {

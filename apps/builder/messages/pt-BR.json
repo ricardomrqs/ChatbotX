@@ -20780,7 +20780,14 @@
     "bulkError": "Não foi possível mudar as conversas. Tente de novo.",
     "signature": "Assinar com o meu nome",
     "signatureOn": "Assinatura ligada: a mensagem sai com o seu nome",
-    "signatureOff": "Assinar as mensagens com o meu nome"
+    "signatureOff": "Assinar as mensagens com o meu nome",
+    "close": "Encerrar",
+    "closeReason": "Como terminou?",
+    "closeNoReason": "Arquivar sem motivo",
+    "closeAskRating": "Pedir uma nota ao cliente",
+    "closeRatingError": "Não foi possível pedir a nota. A conversa continua aberta.",
+    "closeError": "Não foi possível encerrar a conversa. Tente de novo.",
+    "closeDone": "Conversa encerrada. Se a pessoa escrever, ela volta."
   },
   "officeShell": {
     "home": "Início",
@@ -20828,7 +20835,11 @@
     "dayTitle": "Resumo do dia",
     "dayContacts": "Contatos novos",
     "dayOrigins": "De onde vieram: {origins}.",
-    "dayNoOrigins": "Nenhum contato novo com origem registrada."
+    "dayNoOrigins": "Nenhum contato novo com origem registrada.",
+    "endingsTitle": "Como terminaram, em {days} dias",
+    "endingsEmpty": "Ao encerrar uma conversa com um motivo, ele aparece aqui.",
+    "idleTitle": "{count, plural, =0 {Sem mensagens há mais de 7 dias} one {Sem mensagens há mais de 7 dias (#)} other {Sem mensagens há mais de 7 dias (#)}}",
+    "idleEmpty": "Nenhuma conversa aberta está parada."
   },
   "scheduledMessages": {
     "title": "Mensagens agendadas",
