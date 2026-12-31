@@ -1,6 +1,7 @@
 import {
   conversationMemberScope,
   conversationService,
+  getConversationOverview,
 } from "@chatbotx.io/business"
 import { ChatbotXException } from "@chatbotx.io/business/errors"
 import { resyncConversationMessages } from "@chatbotx.io/channel-registry/coexist/contact-resync"
@@ -38,6 +39,10 @@ import {
 } from "../queries/list-conversations.query"
 import { listConversationParticipants } from "../queries/list-participants.query"
 import { listWebsiteSources } from "../queries/list-website-sources.query"
+import {
+  conversationOverviewRequest,
+  conversationOverviewResponse,
+} from "../schema/overview"
 import {
   assignConversationPublicRequest,
   conversationIdPathParam,
@@ -265,6 +270,27 @@ export const conversationsPublicRouter = {
         },
       )
     }),
+
+  getOverview: workspaceTokenAuthAPI
+    .route({
+      method: "GET",
+      path: "/v1/conversations/overview",
+      summary: "Get conversation overview",
+      description:
+        "Counts the workspace's conversations by who answers them now (`counts.bot`, `counts.assigned`, `counts.waiting` for nobody assigned with the bot off, `counts.archived`), plus the contacts that arrived in the last `days` and the tags they carry. Use `conversations.list` with `botCategory=human` and `assignedIds[0]=unassigned` to read the waiting ones.",
+      tags: ["Conversations"],
+    })
+    .input(conversationOverviewRequest)
+    .output(conversationOverviewResponse)
+    .errors(possibleErrorsOnFindingResource)
+    .handler(
+      async ({ context, input }) =>
+        await getConversationOverview({
+          workspaceId: context.workspace.id,
+          days: input.days,
+          scope: await conversationScopeForCaller(context),
+        }),
+    ),
 
   listWebsiteSources: workspaceTokenAuthAPI
     .route({

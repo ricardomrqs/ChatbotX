@@ -1,5 +1,6 @@
 import {
   conversationService,
+  getConversationOverview,
   listInboxMembership,
   tagService,
 } from "@chatbotx.io/business"
@@ -8,7 +9,10 @@ import { zodBigintAsString } from "@chatbotx.io/utils"
 import z from "zod"
 import { bulkUpdateIdsRequest, successResponse } from "@/features/common/schema"
 import { canViewContactEmailAndPhone } from "@/features/contacts/permissions"
-import { assertConversationAccessForCaller } from "@/lib/public-api/member-scope"
+import {
+  assertConversationAccessForCaller,
+  conversationScopeForCaller,
+} from "@/lib/public-api/member-scope"
 import { assertWorkspaceNotBlocked } from "@/lib/workspace-quota"
 import { workspaceAuthorizedMidddleware } from "@/middlewares/auth"
 import { authorizedAPI } from "@/orpc"
@@ -22,6 +26,10 @@ import {
 import { listConversationParticipants } from "../queries/list-participants.query"
 import { listWebsiteSources } from "../queries/list-website-sources.query"
 import { assignConversationSchema, disableBotRequest } from "../schema/action"
+import {
+  conversationOverviewPrivateRequest,
+  conversationOverviewResponse,
+} from "../schema/overview"
 import { listConversationParticipantsPrivateRequest } from "../schema/public"
 import {
   listConversationsRequest,
@@ -142,6 +150,29 @@ export const conversationsAuthenticatedAPI = {
           includeEmailAndPhone: canViewContactEmailAndPhone(
             context.workspaceMember.permissions,
           ),
+        }),
+    ),
+
+  getOverviewAuthenticatedAPI: authorizedAPI
+    .route({
+      method: "GET",
+      path: "/workspaces/{workspaceId}/conversations/overview",
+      summary: "Get conversation overview",
+      tags: ["Conversations"],
+    })
+    .input(conversationOverviewPrivateRequest)
+    .use(workspaceAuthorizedMidddleware, (input) => input.workspaceId)
+    .output(conversationOverviewResponse)
+    .handler(
+      async ({ context, input }) =>
+        await getConversationOverview({
+          workspaceId: input.workspaceId,
+          days: input.days,
+          scope: await conversationScopeForCaller({
+            workspace: { id: input.workspaceId },
+            member: context.workspaceMember,
+            user: context.user,
+          }),
         }),
     ),
 

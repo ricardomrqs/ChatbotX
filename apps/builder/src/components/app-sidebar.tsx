@@ -44,6 +44,8 @@ import { NavUser } from "@/components/nav-user"
 import { SidebarSectionMenu } from "@/components/sidebar-section-menu"
 import { WorkspaceSwitcher } from "@/components/workspace-switcher"
 import { buildAdsMenu } from "@/features/ads/lib/ads-menu"
+import { OfficeSeal } from "@/features/office-shell/office-seal"
+import { OfficeSidebarMenu } from "@/features/office-shell/office-sidebar-menu"
 import type { WorkspaceResource } from "@/features/workspaces/schema/resource"
 import { authClient } from "@/lib/auth/auth-client"
 import {
@@ -81,6 +83,7 @@ export function AppSidebar({
   callHistoryNavVisible,
   canAccessManage,
   hiddenFeatures,
+  isOffice = false,
   isSuperAdmin,
   permissions,
   quota,
@@ -97,6 +100,8 @@ export function AppSidebar({
   canAccessManage?: boolean
   /** Feature keys the tenant's white-label policy hides (section menus follow). */
   hiddenFeatures: ReadonlySet<HiddenFeature>
+  /** The office's menu (features/office-shell) instead of the standard one. */
+  isOffice?: boolean
   isSuperAdmin?: boolean
   // Runtime may be a partial object (the jsonb column defaults to `{}`);
   // `hasWorkspacePermission` fails closed on any missing flag.
@@ -107,6 +112,7 @@ export function AppSidebar({
   const t = useTranslations()
   const { data: session } = authClient.useSession()
   const pathname = usePathname()
+  const workspace = allWorkspaces.find(({ id }) => id === workspaceId)
 
   const adsMenu = buildAdsMenu(
     workspaceId,
@@ -274,15 +280,29 @@ export function AppSidebar({
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader className="gap-0 px-0 py-0">
-        <Link
-          className="flex h-12 items-center justify-center border-b"
-          href="/"
-        >
-          <BrandIcon alt="Brand" />
-        </Link>
-        <div className="border-b px-1">
-          <WorkspaceSwitcher workspaces={allWorkspaces} />
-        </div>
+        {isOffice && workspace ? (
+          <Link
+            className="flex h-12 items-center gap-2.5 px-4 font-semibold text-base group-data-[collapsible=icon]:px-2.5"
+            href={`/space/${workspaceId}/home`}
+          >
+            <OfficeSeal name={workspace.name} />
+            <span className="truncate group-data-[collapsible=icon]:hidden">
+              {workspace.name}
+            </span>
+          </Link>
+        ) : (
+          <Link
+            className="flex h-12 items-center justify-center border-b"
+            href="/"
+          >
+            <BrandIcon alt="Brand" />
+          </Link>
+        )}
+        {(!isOffice || allWorkspaces.length > 1) && (
+          <div className="border-b px-1">
+            <WorkspaceSwitcher workspaces={allWorkspaces} />
+          </div>
+        )}
       </SidebarHeader>
       <SidebarContent>
         <SidebarSectionMenu
@@ -290,10 +310,18 @@ export function AppSidebar({
           disabledTooltip={t("workspace.deletion.navDisabledTooltip")}
           menus={sectionMenus}
         >
-          <NavMain
-            disabledTooltip={t("workspace.deletion.navDisabledTooltip")}
-            items={navMain}
-          />
+          {isOffice ? (
+            <OfficeSidebarMenu
+              disabledTooltip={t("workspace.deletion.navDisabledTooltip")}
+              items={navMain}
+              workspaceId={workspaceId}
+            />
+          ) : (
+            <NavMain
+              disabledTooltip={t("workspace.deletion.navDisabledTooltip")}
+              items={navMain}
+            />
+          )}
         </SidebarSectionMenu>
       </SidebarContent>
       <SidebarFooter>
@@ -309,6 +337,11 @@ export function AppSidebar({
           user={data.user}
         />
         <NavHelp />
+        {isOffice && (
+          <p className="px-2 text-muted-foreground text-xs group-data-[collapsible=icon]:hidden">
+            {t("officeShell.madeWith", { name: "ChatbotX" })}
+          </p>
+        )}
       </SidebarFooter>
     </Sidebar>
   )

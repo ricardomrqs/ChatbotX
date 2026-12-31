@@ -32,9 +32,10 @@ import { SupportAccessBanner } from "@/components/support-access-banner"
 import { TokenRefreshErrorDialog } from "@/components/token-refresh-error-dialog"
 import { WorkspaceDeletionTabSync } from "@/components/workspace-deletion-tab-sync"
 import { WorkspaceRealtimeShell } from "@/components/workspace-realtime-shell"
-import { isCloud } from "@/env"
+import { env, isCloud } from "@/env"
 import { AnalyticsApiProvider } from "@/features/analytics/components/analytics-api-provider"
 import { CouponTopicStoreProvider } from "@/features/coupons/provider/coupon-topic-store-context"
+import { OfficeTopBar } from "@/features/office-shell/office-top-bar"
 import { getTenantSettings } from "@/features/tenant/utils"
 import { WorkspaceDisplaySettingsProvider } from "@/features/workspaces/provider/workspace-display-settings-provider"
 import { WorkspaceSettingsAccessProvider } from "@/features/workspaces/provider/workspace-settings-access-provider"
@@ -158,7 +159,12 @@ export default async function WorkspaceLayout({
   }
 
   const cookieStore = await cookies()
-  const defaultOpen = cookieStore.get("sidebar_state")?.value === "true"
+  const isOffice = Boolean(env.OFFICE_INBOX)
+  // The office's menu starts open: its labels are how the sections are found.
+  const sidebarState = cookieStore.get("sidebar_state")?.value
+  const defaultOpen = isOffice
+    ? sidebarState !== "false"
+    : sidebarState === "true"
 
   const scheduledForDeletion = isWorkspaceScheduledForDeletion(targetWorkspace)
 
@@ -189,6 +195,7 @@ export default async function WorkspaceLayout({
           callHistoryNavVisible={realtimeGates.callHistoryNavVisible}
           canAccessManage={canAccessManage}
           hiddenFeatures={hiddenFeatures}
+          isOffice={isOffice}
           isSuperAdmin={superAdmin}
           permissions={targetWorkspaceMember.permissions}
           quota={quotaSummary}
@@ -196,6 +203,12 @@ export default async function WorkspaceLayout({
           workspaceId={workspaceId}
         />
         <SidebarInset>
+          {isOffice && (
+            <OfficeTopBar
+              crmUrl={env.CRM_PUBLIC_URL ?? null}
+              name={targetWorkspace.name}
+            />
+          )}
           {/*
           `min-h-0` lets this column shrink to the capped shell above instead of
           being floored at its content height — without it the cap is inert and
@@ -247,14 +260,16 @@ export default async function WorkspaceLayout({
               </CouponTopicStoreProvider>
             </AnalyticsApiProvider>
           </main>
-          <SidebarTrigger className="absolute -inset-s-2 top-3 z-10 hidden border md:inline-flex" />
+          {!isOffice && (
+            <SidebarTrigger className="absolute -inset-s-2 top-3 z-10 hidden border md:inline-flex" />
+          )}
           {/*
           Below `md` the sidebar collapses into a Sheet and `SidebarTrigger`
           above is hidden, so this handle is the only way in on a phone. It
           floats on the screen edge rather than sitting in a top bar: the
           viewport belongs to the page content.
         */}
-          <SidebarMobileHandle />
+          {!isOffice && <SidebarMobileHandle />}
         </SidebarInset>
       </SidebarProvider>
     </NavigationPendingProvider>

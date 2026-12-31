@@ -48,7 +48,10 @@ const conversationService = {
   updateReadStatus: vi.fn(),
 }
 
+const getConversationOverview = vi.fn()
+
 vi.mock("@chatbotx.io/business", () => ({
+  getConversationOverview,
   reviewService: { findWithInboxByIds: vi.fn(async () => []) },
   AVATAR_HYDRATION_CHANNELS: new Set(["messenger", "instagram"]),
   conversationMemberScope: {
@@ -260,5 +263,39 @@ describe("real router: conversations public API scope wiring", () => {
       orderMarkedAt: at,
       botPauseReason: "manual",
     })
+  })
+})
+
+describe("conversations.getOverview", () => {
+  const overview = {
+    days: 7,
+    counts: { bot: 1, assigned: 2, waiting: 3, archived: 4, newContacts: 5 },
+    tags: [{ id: "8", name: "Urgent", color: null, contacts: 2 }],
+  }
+  const read = () =>
+    call(
+      conversationsPublicRouter.getOverview,
+      { days: 7 },
+      {
+        context: {
+          headers: new Headers({ authorization: `Bearer ${TOKEN}` }),
+        } as never,
+      },
+    )
+
+  test("returns the token's workspace overview for the period", async () => {
+    findWorkspaceByTokenHash.mockResolvedValue(authResult(["inbox"]))
+    getConversationOverview.mockResolvedValue(overview)
+    await expect(read()).resolves.toEqual(overview)
+    expect(getConversationOverview).toHaveBeenCalledWith(
+      expect.objectContaining({ workspaceId: "ws-1", days: 7 }),
+    )
+  })
+
+  test("refuses a token without the scope", async () => {
+    getConversationOverview.mockClear()
+    findWorkspaceByTokenHash.mockResolvedValue(authResult(["broadcasts"]))
+    await expect(read()).rejects.toThrow()
+    expect(getConversationOverview).not.toHaveBeenCalled()
   })
 })

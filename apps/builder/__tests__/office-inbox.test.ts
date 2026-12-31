@@ -17,6 +17,12 @@ vi.mock("@chatbotx.io/business", () => ({
 vi.mock("@/lib/log", () => ({ logger: { error: loggerError } }))
 
 import {
+  filtersOfState,
+  inboxUrlOfState,
+  OFFICE_CONVERSATION_STATES,
+  stateOfFilters,
+} from "@/features/office-inbox/lib/conversation-state"
+import {
   isAudioTranscript,
   messageSenderOf,
 } from "@/features/office-inbox/lib/message-sender"
@@ -26,6 +32,8 @@ import {
 } from "@/features/office-inbox/lib/office-inbox-settings"
 import { responderOf } from "@/features/office-inbox/lib/responder"
 import { takeOverAnsweredConversation } from "@/features/office-inbox/lib/take-over-conversation"
+import { toneOf } from "@/features/office-inbox/lib/tone-of"
+import { splitOriginTags } from "@/features/office-shell/lib/origin-tags"
 
 const conversation = {
   id: "10",
@@ -153,5 +161,44 @@ describe("takeOverAnsweredConversation", () => {
     service.setBotEnabledByIds.mockRejectedValueOnce(new Error("down"))
     await expect(takeOverAnsweredConversation(props)).resolves.toBeUndefined()
     expect(loggerError).toHaveBeenCalled()
+  })
+})
+
+describe("conversation states", () => {
+  it("recognises the filters each tab sets", () => {
+    for (const state of OFFICE_CONVERSATION_STATES) {
+      expect(stateOfFilters(filtersOfState(state, ["1", "2"]))).toBe(state)
+    }
+  })
+
+  it("shows no tab for another selection", () => {
+    expect(stateOfFilters(filtersOfState(null, ["1"]))).toBeNull()
+    expect(
+      stateOfFilters({
+        botCategory: "human",
+        assignedIds: ["unassigned", "u_1"],
+        resolution: undefined,
+      }),
+    ).toBeNull()
+  })
+
+  it("links to the conversations nobody is answering", () => {
+    expect(inboxUrlOfState("9", "waiting", ["1"])).toBe(
+      "/space/9/inbox?botCategory=human&assignedIds=unassigned",
+    )
+  })
+})
+
+describe("home page", () => {
+  it("separates where contacts came from from their other tags", () => {
+    const tags = [{ name: "Origem: Google Ads" }, { name: "Urgente" }]
+    expect(splitOriginTags(tags)).toEqual({
+      origins: [{ name: "Google Ads" }],
+      others: [{ name: "Urgente" }],
+    })
+  })
+
+  it("keeps the colour of a contact", () => {
+    expect(toneOf("118475167")).toBe(toneOf("118475167"))
   })
 })

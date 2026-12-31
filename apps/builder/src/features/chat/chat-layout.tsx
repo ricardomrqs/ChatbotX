@@ -244,7 +244,7 @@ export const ChatLayout = (props: ChatLayoutProps) => {
             <ResizablePanel
               className={cn(!isOffice && "p-3")}
               defaultSize={`${layout[0] ?? 25}%`}
-              maxSize={"30%"}
+              maxSize={isOffice ? "40%" : "30%"}
               minSize={"20%"}
             >
               <ConversationListPane

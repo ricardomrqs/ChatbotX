@@ -29,6 +29,7 @@ import { useWorkspaceId } from "@/hooks/routing"
 import { authClient } from "@/lib/auth/auth-client"
 import { orpc } from "@/lib/orpc/query"
 import { crmContactUrl, crmImageEditorUrl } from "./lib/office-inbox-settings"
+import { toneOf } from "./lib/tone-of"
 import { OfficeTags } from "./office-conversation-item"
 import { useOfficeInbox } from "./office-inbox-provider"
 import { useResponder } from "./use-responder"
@@ -74,7 +75,12 @@ function Panel({
       <section className="flex flex-col items-center gap-2 px-4 pt-6 pb-5 text-center">
         <Avatar className="size-20">
           <AvatarImage alt="" className="object-cover" src={avatarUrl} />
-          <AvatarFallback className="font-medium text-2xl">
+          <AvatarFallback
+            className={cn(
+              "bg-(--tone-soft) font-semibold text-(--tone) text-2xl uppercase",
+              toneOf(conversation.contactId),
+            )}
+          >
             {name?.slice(0, 2)}
           </AvatarFallback>
         </Avatar>

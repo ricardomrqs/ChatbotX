@@ -6,6 +6,7 @@ import {
   AvatarImage,
 } from "@chatbotx.io/ui/components/ui/avatar"
 import { Button } from "@chatbotx.io/ui/components/ui/button"
+import { cn } from "@chatbotx.io/ui/lib/utils"
 import { ArrowLeftIcon, UserRoundIcon } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useChatStore } from "@/features/chat/store/chat-store-provider"
@@ -13,6 +14,7 @@ import { contactDisplayName } from "@/features/contacts/lib/contact-display-name
 import { useAvatarUrl } from "@/features/contacts/utils"
 import { ConversationAction } from "@/features/conversations/conversation-action"
 import type { ListConversationItemResource } from "@/features/conversations/schema/resource"
+import { toneOf } from "./lib/tone-of"
 import { ResponderMenu } from "./responder-menu"
 
 type OfficeMessageHeadProps = {
@@ -54,7 +56,12 @@ function Head({
       )}
       <Avatar className="size-10">
         <AvatarImage alt="" className="object-cover" src={avatarUrl} />
-        <AvatarFallback className="font-medium text-sm">
+        <AvatarFallback
+          className={cn(
+            "bg-(--tone-soft) font-semibold text-(--tone) text-sm uppercase",
+            toneOf(conversation.contactId),
+          )}
+        >
           {name?.slice(0, 2)}
         </AvatarFallback>
       </Avatar>

@@ -39,6 +39,10 @@ vi.mock("@/features/office-inbox/office-message-head", () => ({
   OfficeMessageHead: () => null,
 }))
 
+vi.mock("@/features/office-inbox/take-over-bar", () => ({
+  TakeOverBar: () => null,
+}))
+
 vi.mock("@/features/office-inbox/office-contact-panel", () => ({
   OfficeContactPanel: () => null,
 }))

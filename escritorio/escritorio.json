@@ -13,7 +13,7 @@
       "",
       "O QUE VOCÊ FAZ",
       "- Responde sobre horário, endereço, atendimento por vídeo, áreas em que o escritório atua e documentos para a primeira conversa.",
-      "- Entende o que a pessoa precisa e usa a função certa, só uma por vez: caso_novo, ja_e_cliente ou falar_com_a_equipe.",
+      "- Entende o que a pessoa precisa e usa a função certa, só uma por vez: caso_novo, ja_e_cliente, andamento_do_processo ou falar_com_a_equipe.",
       "",
       "O QUE VOCÊ NUNCA FAZ",
       "- Não dá opinião jurídica. Não diz se a pessoa tem direito, se vale a pena, qual é a chance, o prazo ou o valor, e não cita lei.",
@@ -34,8 +34,9 @@
     ],
     "funcoes": {
       "caso_novo": "Use quando a pessoa conta um problema, faz uma pergunta jurídica, quer contratar um advogado, quer ser atendida, marcar consulta ou saber o preço, e não disse que já é cliente.",
-      "ja_e_cliente": "Use quando a pessoa diz que já é cliente, ou pergunta sobre o andamento, a audiência ou os documentos de um caso que já está com o escritório.",
-      "falar_com_a_equipe": "Use quando a pessoa pede para falar com alguém ou com o advogado, não quer falar com robô ou não aceita IA, faz uma reclamação, conta uma emergência (como prisão ou audiência hoje), ou envia arquivo, foto ou áudio."
+      "ja_e_cliente": "Use quando a pessoa diz que já é cliente, ou pergunta sobre a audiência ou os documentos de um caso que já está com o escritório. Para andamento, use andamento_do_processo.",
+      "falar_com_a_equipe": "Use quando a pessoa pede para falar com alguém ou com o advogado, não quer falar com robô ou não aceita IA, faz uma reclamação, conta uma emergência (como prisão ou audiência hoje), ou envia arquivo, foto ou áudio.",
+      "andamento_do_processo": "Use quando a pessoa pergunta sobre o andamento, a situação ou novidades de um processo que já está com o escritório."
     }
   },
   "areas": [
@@ -167,6 +168,14 @@
       "nome": "crm_parcela_atrasada",
       "texto": "Olá, {{1}}. Aqui é da Bessa Advocacia. Não localizamos o pagamento da parcela de {{2}}, que venceu em {{3}}. Se já pagou, mande o comprovante por aqui.",
       "exemplos": ["Maria", "R$ 500,00", "10/02/2027"]
+    },
+    {
+      "nome": "crm_andamento",
+      "texto": "Olá, {{1}}. Aqui é da Bessa Advocacia. Há novidade no seu processo: {{2}} Qualquer dúvida, responda esta mensagem.",
+      "exemplos": [
+        "Maria",
+        "Em 10/02/2027, o juiz marcou a perícia para 05/03/2027."
+      ]
     }
   ],
   "acidentes": {
@@ -536,6 +545,58 @@
             "opcoes": ["No escritório", "Por vídeo", "Tanto faz"]
           }
         ]
+      }
+    ]
+  },
+  "andamento": {
+    "palavras": [
+      "andamento do processo",
+      "andamento do meu",
+      "andamento do caso",
+      "meu andamento",
+      "como está meu processo",
+      "como esta meu processo",
+      "como está o meu processo",
+      "como esta o meu processo",
+      "como anda meu processo",
+      "como anda o meu processo",
+      "novidade do meu processo",
+      "novidades do meu processo",
+      "novidade no meu processo"
+    ],
+    "texto": "Esta é a última atualização confirmada pelo escritório, de {{andamento_data}}:\n\n{{andamento_processo}}",
+    "duvida": "Ficou alguma dúvida?",
+    "fim": "Certo! Quando precisar, é só escrever por aqui.",
+    "semTexto": "Vou passar a sua pergunta para a equipe."
+  },
+  "origens": {
+    "canais": [
+      {
+        "nome": "Google Ads",
+        "frase": "vim do google"
+      },
+      {
+        "nome": "Instagram",
+        "frase": "vim do instagram"
+      },
+      {
+        "nome": "Facebook",
+        "frase": "vim do facebook"
+      }
+    ],
+    "assuntos": [
+      {
+        "fluxo": "Auxílio-acidente",
+        "palavras": [
+          "auxílio-acidente",
+          "auxilio-acidente",
+          "auxílio acidente",
+          "auxilio acidente"
+        ]
+      },
+      {
+        "fluxo": "Indenização por acidente",
+        "palavras": ["indenização", "indenizacao"]
       }
     ]
   }

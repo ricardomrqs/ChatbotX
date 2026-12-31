@@ -17,6 +17,7 @@ import { MessageList } from "../messages/message-list"
 import { OfficeContactPanel } from "../office-inbox/office-contact-panel"
 import { useOfficeInbox } from "../office-inbox/office-inbox-provider"
 import { OfficeMessageHead } from "../office-inbox/office-message-head"
+import { TakeOverBar } from "../office-inbox/take-over-bar"
 import { useChatStore } from "./store/chat-store-provider"
 
 /**
@@ -127,6 +128,7 @@ export function MessageThreadPane({
               />
             )}
           <MessageList />
+          {isOffice && <TakeOverBar />}
           <MessageInput />
         </div>
       )}

@@ -48,7 +48,8 @@ export default async function InboxPage({
   await requireContactsAccess(workspaceId)
 
   const layout = (await cookies()).get("csm:layout:inbox")
-  const savedLayout = layout ? JSON.parse(layout.value) : [25, 50, 25]
+  const defaultLayout = env.OFFICE_INBOX ? [29, 46, 25] : [25, 50, 25]
+  const savedLayout = layout ? JSON.parse(layout.value) : defaultLayout
   const userAndWorkspace = await getCurrentUserAndTargetWorkspace(workspaceId)
   if (!userAndWorkspace) {
     return notFound()

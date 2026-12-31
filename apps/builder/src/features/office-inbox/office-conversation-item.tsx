@@ -20,8 +20,16 @@ import type { ListConversationItemResource } from "@/features/conversations/sche
 import { useTenantSettings } from "@/features/tenant/tenant-settings-provider"
 import { useTimeDisplayFormat } from "@/features/workspaces/provider/workspace-display-settings-provider"
 import { isAudioTranscript } from "./lib/message-sender"
-import { responderOf } from "./lib/responder"
+import { type Responder, responderOf } from "./lib/responder"
+import { toneOf } from "./lib/tone-of"
 import { ResponderIcon, useResponderLabel } from "./responder-label"
+import { OFFICE_STATE_VISUALS } from "./state-visuals"
+
+const RESPONDER_TONE = {
+  robot: OFFICE_STATE_VISUALS.bot.tone,
+  member: OFFICE_STATE_VISUALS.assigned.tone,
+  nobody: OFFICE_STATE_VISUALS.waiting.tone,
+} as const satisfies Record<Responder["kind"], string>
 
 /** The contact's tags as a coloured mark and a readable name. */
 export function OfficeTags({
@@ -90,8 +98,9 @@ export function OfficeConversationItem({
     <button
       aria-current={isActive || undefined}
       className={cn(
-        "flex w-full gap-3 px-4 py-2.5 text-start outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-        isActive && "bg-muted",
+        "flex w-full gap-3 border-b px-4 py-3 text-start outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        isActive &&
+          "bg-accent shadow-[inset_3px_0_0_var(--primary)] hover:bg-accent",
       )}
       onClick={() => {
         onSelect()
@@ -102,9 +111,14 @@ export function OfficeConversationItem({
       }}
       type="button"
     >
-      <Avatar className="size-12">
+      <Avatar className="size-11">
         <AvatarImage alt="" className="object-cover" src={avatarUrl} />
-        <AvatarFallback className="bg-foreground/8 font-medium">
+        <AvatarFallback
+          className={cn(
+            "bg-(--tone-soft) font-semibold text-(--tone) uppercase",
+            toneOf(conversation.contactId),
+          )}
+        >
           {name?.slice(0, 2)}
         </AvatarFallback>
       </Avatar>
@@ -150,9 +164,14 @@ export function OfficeConversationItem({
         <span className="flex items-center justify-between gap-2 text-muted-foreground text-xs">
           <OfficeTags
             tagCount={conversation.contact?.tagCount ?? 0}
-            tags={tags}
+            tags={tags.slice(0, 1)}
           />
-          <span className="flex min-w-0 max-w-28 shrink-0 items-center gap-1">
+          <span
+            className={cn(
+              "flex h-5 min-w-0 max-w-28 shrink-0 items-center gap-1 rounded-full bg-(--tone-soft) px-2 font-medium text-(--tone)",
+              RESPONDER_TONE[responder.kind],
+            )}
+          >
             <ResponderIcon className="size-3" responder={responder} />
             <span className="truncate">{labelOf(responder)}</span>
           </span>

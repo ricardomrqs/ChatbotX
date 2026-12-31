@@ -1,5 +1,7 @@
 import { notFound, redirect } from "next/navigation"
+import { env } from "@/env"
 import {
+  hasContactsAccess,
   hasWorkspacePermission,
   resolveWorkspaceLandingSegment,
 } from "@/lib/auth/permission-routes"
@@ -31,6 +33,13 @@ export default async function WorkspacePage(props: WorkspacePageProps) {
       "superAdmin",
     ),
   )
+
+  if (
+    env.OFFICE_INBOX &&
+    hasContactsAccess(userAndWorkspace.targetWorkspaceMember.permissions)
+  ) {
+    return redirect(`/space/${workspaceId}/home`)
+  }
 
   const segment = resolveWorkspaceLandingSegment(
     userAndWorkspace.targetWorkspaceMember.permissions,

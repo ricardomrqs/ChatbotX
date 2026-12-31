@@ -1,5 +1,6 @@
 import { isBillingEnabled } from "@chatbotx.io/business"
 import { UiProvider } from "@chatbotx.io/ui"
+import { cn } from "@chatbotx.io/ui/lib/utils"
 import type { Metadata, Viewport } from "next"
 import { NextIntlClientProvider } from "next-intl"
 import { getLocale } from "next-intl/server"
@@ -81,9 +82,11 @@ export default async function RootLayout({ children }: Props) {
       </head>
       <body
         className={
-          tenantSettings.theme
-            ? `theme-${tenantSettings.theme.toLowerCase()}`
-            : undefined
+          cn(
+            tenantSettings.theme &&
+              `theme-${tenantSettings.theme.toLowerCase()}`,
+            env.OFFICE_INBOX && "office",
+          ) || undefined
         }
         suppressHydrationWarning
       >

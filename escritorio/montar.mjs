@@ -101,11 +101,21 @@ for (const [name, type] of [
   ["Endereço", "longText"],
   ["E-mail", "shortText"],
   ["Dados conferidos", "shortText"],
+  // De qual canal a pessoa veio, para a ficha do CRM.
+  ["Origem", "shortText"],
+  ["Mensagem de entrada", "longText"],
+  // O CRM escreve nestes dois quando o advogado aprova o andamento; o robô só lê.
+  ["andamento_processo", "longText"],
+  ["andamento_data", "shortText"],
   ...CAMPOS_DE_ACIDENTE.map((nome) => [nome, "longText"]),
 ]) {
   campo[name] = (await ensure("/custom-fields", "name", name, { type })).id
 }
+const META = "Meta"
+const DIRETO = "Direto"
+const ORIGENS = [...e.origens.canais.map((c) => c.nome), META, DIRETO]
 for (const [name, color] of [
+  ...ORIGENS.map((nome) => [`Origem: ${nome}`, "#0e7490"]),
   ["Urgente", "#dc2626"],
   ["Cliente", "#15803d"],
   ["Primeiro contato", "#1d4ed8"],
@@ -345,31 +355,31 @@ function criarFluxo() {
         liga(k, id(k), proximo)
       }
     },
-    noHorario(k, x, y, sim, nao) {
-      const caso = novoId()
+    // Cada caso é [condições, para]; com `algum`, basta uma das condições.
+    decide(k, name, x, y, casos, nenhum) {
       const senao = novoId()
-      node(k, "condition", "Está no horário?", x, y, {
-        steps: [
-          passo("condition", {
-            cases: [
-              {
-                id: caso,
-                operator: "and",
-                conditions: [
-                  {
-                    field: "isWithinWorkingHours",
-                    operator: "in",
-                    value: [horario.id],
-                  },
-                ],
-              },
-            ],
-            otherwiseId: senao,
-          }),
-        ],
+      const cases = casos.map(([conditions, para, algum]) => {
+        const caso = novoId()
+        liga(k, caso, para)
+        return { id: caso, operator: algum ? "or" : "and", conditions }
       })
-      liga(k, caso, sim)
-      liga(k, senao, nao)
+      node(k, "condition", name, x, y, {
+        steps: [passo("condition", { cases, otherwiseId: senao })],
+      })
+      liga(k, senao, nenhum)
+    },
+    noHorario(k, x, y, sim, nao) {
+      const aberto = {
+        field: "isWithinWorkingHours",
+        operator: "in",
+        value: [horario.id],
+      }
+      this.decide(k, "Está no horário?", x, y, [[[aberto], sim]], nao)
+    },
+    outroFluxo(k, name, x, y, flowId) {
+      node(k, "startFlow", name, x, y, {
+        beforeStep: passo("startExternalFlow", { flowId }),
+      })
     },
     quadro: (title, description, pipelineId, stageId) =>
       passo("pipeline", {
@@ -405,11 +415,56 @@ async function publicar(name, f) {
   return flow.id
 }
 
+const temNoCampo = (nome, operator, value) => ({
+  field: "customField",
+  customFieldId: campo[nome],
+  customFieldType: "longText",
+  valueType: "text",
+  operator,
+  ...(value && { value }),
+})
+
+// Antes da ficha: quem entrou pela mensagem de um anúncio já tem a origem. Para os outros,
+// vale o clique que o Google ou a Meta mandam junto com a conversa.
+function descobrirOrigem(f, k, x, y, proximo) {
+  const marca = (nome) => {
+    f.acao(
+      nome,
+      `Origem: ${nome}`,
+      x + 180,
+      y + 180 * (ORIGENS.indexOf(nome) + 1),
+      [f.guarda("Origem", nome), f.etiqueta(`Origem: ${nome}`)],
+      proximo,
+    )
+    return nome
+  }
+  const clicou = (field) => [{ field, operator: "eq", value: "true" }]
+  f.decide(
+    k,
+    "De onde veio?",
+    x,
+    y,
+    [
+      [
+        [
+          temNoCampo("Origem", "isNotEmpty"),
+          temNoCampo("Origem", "ne", DIRETO),
+        ],
+        proximo,
+      ],
+      [clicou("fromGoogleAd"), marca("Google Ads")],
+      [clicou("fromCtwaAd"), marca(META)],
+    ],
+    marca(DIRETO),
+  )
+}
+
 const resumo = [
   "Nome: {{Nome completo}}",
   "Assunto: {{Assunto}}",
   "Prazo ou audiência: {{Prazo ou audiência}}",
   "Atendimento: {{Forma de atendimento}}",
+  "Origem: {{Origem}}",
   "Resumo: {{Resumo do caso}}",
 ].join("\n")
 const pausa = (f) =>
@@ -546,6 +601,7 @@ async function fluxoDeAcidente(f) {
     "Data do acidente: {{Data do acidente}}",
     "Prazo ou audiência: {{Prazo ou audiência}}",
     "Atendimento: {{Forma de atendimento}}",
+    "Origem: {{Origem}}",
     `Resumo: ${relato.join("\n")}`,
   ].join("\n")
   const nota = t.passo("addContactNotes", { content: ficha })
@@ -555,6 +611,7 @@ async function fluxoDeAcidente(f) {
     quadro.id,
     primeiraEtapa,
   )
+  descobrirOrigem(t, "ficha", x + 360, 0, "grava")
   if (CRM_URL) {
     const envio = {
       assunto: "{{Assunto}}",
@@ -566,17 +623,17 @@ async function fluxoDeAcidente(f) {
         ...relato,
       ].join("\n"),
     }
-    t.acao("ficha", "Enviar o caso ao CRM", x + 360, 0, [
+    t.acao("grava", "Enviar o caso ao CRM", x + 720, 0, [
       nota,
-      t.crm("ficha", "novo", envio, "confere", "cartao"),
+      t.crm("grava", "novo", envio, "confere", "cartao"),
     ])
-    t.acao("cartao", "CRM não respondeu", x + 360, -180, [cartao], "confere")
+    t.acao("cartao", "CRM não respondeu", x + 720, -180, [cartao], "confere")
   } else {
-    t.acao("ficha", "Registrar o caso", x + 360, 0, [nota, cartao], "confere")
+    t.acao("grava", "Registrar o caso", x + 720, 0, [nota, cartao], "confere")
   }
   const confere = e.textos.confere.replace("{{Assunto}}", f.nome)
-  t.mensagem("confere", "Conferir os dados", x + 720, 0, confere, "horas")
-  encerrar(t, x + 1080, 0)
+  t.mensagem("confere", "Conferir os dados", x + 1080, 0, confere, "horas")
+  encerrar(t, x + 1440, 0)
   return { flowId: await publicar(f.nome, t), nodeId: t.id("comeco") }
 }
 const acidentes = {}
@@ -590,6 +647,52 @@ const daArea = (t, a) => [
   "prazo",
   [t.guarda("Assunto", a.etiqueta), t.etiqueta(a.etiqueta)],
 ]
+// Só para o andamento que o advogado aprovou no CRM, e só no WhatsApp, onde o número da
+// pessoa é o do cadastro. O texto sai como foi aprovado, sem IA. Sem texto aprovado, segue
+// para `semTexto`, sem dizer se existe processo.
+function andamento(f, x, y, duvida, semTexto) {
+  f.decide(
+    "andamento",
+    "Há andamento aprovado?",
+    x,
+    y,
+    [
+      [
+        [
+          { field: "currentChannel", operator: "in", value: ["whatsapp"] },
+          temNoCampo("andamento_processo", "isNotEmpty"),
+        ],
+        "informa",
+      ],
+    ],
+    semTexto,
+  )
+  const { texto, duvida: pergunta, fim } = e.andamento
+  f.mensagem("informa", "Andamento aprovado", x + 360, y, texto, "esquece")
+  // A IA da recepção não lê o andamento quando a conversa continuar.
+  f.acao(
+    "esquece",
+    "Tirar do histórico da IA",
+    x + 720,
+    y,
+    [f.passo("aiDeleteMessageHistory", { provider: "gemini" })],
+    "duvida",
+  )
+  f.menu(
+    "duvida",
+    "Ficou dúvida?",
+    x + 1080,
+    y,
+    pergunta,
+    [
+      ["Falar com a equipe", duvida],
+      ["Não, obrigado", "fim"],
+    ],
+    duvida,
+  )
+  f.mensagem("fim", "Fim", x + 1440, y, fim)
+}
+
 function casoNovo(t) {
   t.pergunta(
     "nome",
@@ -675,7 +778,7 @@ function casoNovo(t) {
   t.mensagem(
     "confere",
     "Conferir os dados",
-    2520,
+    2880,
     200,
     e.textos.confere,
     "horas",
@@ -687,8 +790,9 @@ function casoNovo(t) {
     quadro.id,
     primeiraEtapa,
   )
+  descobrirOrigem(t, "ficha", 2160, 200, "grava")
   if (!CRM_URL) {
-    t.acao("ficha", "Registrar o caso", 2160, 200, [nota, cartao], "confere")
+    t.acao("grava", "Registrar o caso", 2520, 200, [nota, cartao], "confere")
     return
   }
   const campos = {
@@ -697,11 +801,11 @@ function casoNovo(t) {
     forma: "{{Forma de atendimento}}",
     resumo: "{{Resumo do caso}}",
   }
-  t.acao("ficha", "Enviar o caso ao CRM", 2160, 200, [
+  t.acao("grava", "Enviar o caso ao CRM", 2520, 200, [
     nota,
-    t.crm("ficha", "novo", campos, "confere", "cartao"),
+    t.crm("grava", "novo", campos, "confere", "cartao"),
   ])
-  t.acao("cartao", "CRM não respondeu", 2160, 20, [cartao], "confere")
+  t.acao("cartao", "CRM não respondeu", 2520, 20, [cartao], "confere")
 }
 
 function casoDeCliente(t) {
@@ -734,7 +838,7 @@ function casoDeCliente(t) {
     [
       [
         "Andamento do caso",
-        "detalhe",
+        "andamento",
         [t.guarda("Assunto", "Andamento do caso")],
       ],
       [
@@ -746,6 +850,7 @@ function casoDeCliente(t) {
     ],
     "registra",
   )
+  andamento(t, 1080, 760, "detalhe", "detalhe")
   t.pergunta(
     "detalhe",
     "Detalhe do pedido",
@@ -851,6 +956,50 @@ const p = criarFluxo()
 encerrar(p, 0, 200)
 const pessoa = await publicar("Falar com a equipe", p)
 
+// ---------- andamento do processo ----------
+const m = criarFluxo()
+andamento(m, 0, 0, "horas", "passa")
+m.mensagem("passa", "Sem andamento", 360, 360, e.andamento.semTexto, "horas")
+encerrar(m, 1440, 360)
+const meuProcesso = await publicar("Andamento do meu processo", m)
+
+// ---------- quem chega por um anúncio ----------
+// O anúncio abre o WhatsApp com uma mensagem pronta ("Vim do Google e quero saber sobre ...").
+// Ela diz o canal e o assunto; sem assunto conhecido, a pessoa entra como caso novo.
+const entradas = []
+for (const { nome, frase } of e.origens.canais) {
+  const f = criarFluxo()
+  f.acao(
+    "marca",
+    "Marcar a origem",
+    0,
+    0,
+    [
+      f.guarda("Origem", nome),
+      f.guarda("Mensagem de entrada", "{{last_text_input}}"),
+      f.etiqueta(`Origem: ${nome}`),
+    ],
+    "assunto",
+  )
+  f.decide(
+    "assunto",
+    "Qual assunto?",
+    360,
+    0,
+    e.origens.assuntos.map(({ fluxo, palavras }) => [
+      palavras.map((v) => temNoCampo("Mensagem de entrada", "contains", v)),
+      fluxo,
+      true,
+    ]),
+    "novo",
+  )
+  for (const [i, { fluxo }] of e.origens.assuntos.entries()) {
+    f.outroFluxo(fluxo, fluxo, 720, 180 * i - 180, acidentes[fluxo].flowId)
+  }
+  f.outroFluxo("novo", "Caso novo", 720, 180 * e.origens.assuntos.length, novo)
+  entradas.push([await publicar(`Anúncio: ${nome}`, f), "contains", [frase]])
+}
+
 // ---------- dados para procuração e contrato ----------
 // Começa pela caixa de entrada (ou pela API, a partir do CRM), quando o escritório aceita o caso.
 const QUALIFICACAO = [
@@ -935,6 +1084,8 @@ const regras = await list("/keywords?type=inbound")
 for (const [flowId, operator, values] of [
   [endereco, "is", e.palavras.endereco],
   [pessoa, "contains", e.palavras.equipe],
+  [meuProcesso, "contains", e.andamento.palavras],
+  ...entradas,
   ...e.acidentes.fluxos.map((f) => [
     acidentes[f.nome].flowId,
     "is",
@@ -968,6 +1119,7 @@ const funcoes = []
 for (const [name, flowId] of [
   ["caso_novo", novo],
   ["ja_e_cliente", cliente],
+  ["andamento_do_processo", meuProcesso],
   ["falar_com_a_equipe", pessoa],
 ]) {
   const funcao = {
@@ -1004,6 +1156,8 @@ console.log(
     cliente,
     dados,
     acidentes,
+    andamento: meuProcesso,
+    anuncios: entradas.map(([flowId]) => flowId),
     agenteId,
   }),
 )

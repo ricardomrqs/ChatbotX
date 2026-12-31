@@ -22,6 +22,12 @@ export {
 } from "./inbox-state"
 export { setOrderMark } from "./order-mark"
 export {
+  type ConversationOverviewCounts,
+  type ConversationOverviewTag,
+  countConversationsByResponder,
+  countNewContactsByTag,
+} from "./overview"
+export {
   clearPrivateReplyAttempt,
   tryMarkPrivateReply,
 } from "./private-reply"
