@@ -4,7 +4,27 @@ Configuração do ChatbotX para a Bessa Advocacia.
 
 - `escritorio.json`: horários, textos, áreas, etapas e respostas prontas. É aqui que se muda o conteúdo.
 - `montar.mjs`: cria ou atualiza tudo isso dentro do ChatbotX. Pode ser rodado de novo: atualiza em vez de duplicar. Mudanças feitas à mão nos fluxos do escritório e na IA são substituídas.
+- `windows/`: monta o instalador para um computador com Windows, sem servidor (veja abaixo).
 - `instalacao/`: liga o sistema em um servidor, com HTTPS, senhas próprias e cópia de segurança.
+
+## No computador do escritório (Windows)
+
+O robô roda em um PC com Windows, 8 GB de memória ou mais, e só responde com ele ligado. O pacote já leva o ChatbotX deste repositório, com a pausa e o limite de histórico, sem depender das imagens 2.4.0.
+
+Para montar o pacote, em um Linux x64 com Node 24 e `pnpm install` feito:
+
+```bash
+escritorio/windows/empacotar.sh /caminho/de/uma/pasta/nova
+```
+
+A pasta "Robô do WhatsApp" que sai dali vai para o computador do escritório. "Instalar robô" instala o Docker Desktop, se faltar, cria as senhas, a conta e o espaço de trabalho, roda `montar.mjs`, cria um chat de teste e entrega a ligação ao CRM, se a pasta dele estiver ao lado. Pode ser rodado de novo para atualizar.
+
+- Tudo atende só em `127.0.0.1`: site na porta 3123, arquivos na 9100.
+- O WhatsApp ainda não está ligado: falta a empresa parceira e um caminho para as mensagens chegarem ao computador.
+- Uma cópia de segurança por dia da semana fica em `%LOCALAPPDATA%\RoboWhatsApp\copias`, no mesmo disco. Leve também para outro lugar.
+- Testado em Linux, com PowerShell 7, incluindo reiniciar a máquina. A parte que instala o Docker Desktop e os atalhos só roda em Windows e não foi testada.
+
+As seções seguintes são para um servidor.
 
 ## O que é preciso
 

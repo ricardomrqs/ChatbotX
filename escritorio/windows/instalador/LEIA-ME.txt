@@ -1,0 +1,19 @@
+ROBÔ DO WHATSAPP - BESSA ADVOCACIA
+
+Para instalar ou atualizar: dê dois cliques em "Instalar robô".
+Na primeira vez, ele também instala o Docker Desktop, o programa que mantém o
+robô ligado. O Windows pode pedir para reiniciar; depois, dê dois cliques de novo.
+
+Depois de instalado:
+- "Robô do WhatsApp", na área de trabalho, abre o sistema (http://localhost:3123).
+- "Chat de teste do robô" abre uma conversa de mentira, para você experimentar.
+- O robô liga junto com o Windows. Só responde com o computador ligado.
+- A ligação com o CRM é feita sozinha, se a pasta do CRM estiver ao lado desta.
+
+O seu número do WhatsApp ainda NÃO está ligado. Isso depende da empresa parceira.
+
+Esqueceu a senha? Dê dois cliques em "Trocar senha do robô".
+
+Cópias de segurança: uma por dia da semana, na pasta
+%LOCALAPPDATA%\RoboWhatsApp\copias. Elas têm dados de clientes e as senhas do
+sistema ficam na mesma pasta: não envie a ninguém.

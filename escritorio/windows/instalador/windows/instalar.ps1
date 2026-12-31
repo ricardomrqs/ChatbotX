@@ -1,0 +1,273 @@
+﻿# Instala ou atualiza o robô do WhatsApp neste computador, com Docker Desktop.
+# Pode rodar de novo: as senhas, as conversas e a configuração são mantidas.
+param([switch]$TrocarSenha, [string]$Destino, [switch]$SemAtalhos)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$Origem = Split-Path -Parent $PSScriptRoot
+# O Docker não aceita bem pastas com acento; por isso o robô mora em AppData.
+if (-not $Destino) { $Destino = Join-Path $env:LOCALAPPDATA 'RoboWhatsApp' }
+$Endereco = 'http://localhost:3123'
+$Utf8 = New-Object System.Text.UTF8Encoding($false)
+
+function Passo($texto) { Write-Host ''; Write-Host "> $texto" -ForegroundColor Cyan }
+function Grava($arquivo, $texto) { [IO.File]::WriteAllText($arquivo, ($texto -replace "`r`n", "`n"), $Utf8) }
+
+# Roda um programa sem que os avisos dele virem erro do PowerShell.
+function Roda([string]$programa, [string[]]$argumentos, [switch]$Quieto) {
+  $antes = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    if ($Quieto) { & $programa @argumentos 2>&1 | Out-Null } else { & $programa @argumentos 2>&1 | ForEach-Object { Write-Host "  $_" } }
+    return $LASTEXITCODE
+  } catch { return 1 } finally { $ErrorActionPreference = $antes }
+}
+
+# Roda um comando dentro do robô, com texto UTF-8 na entrada, e devolve a saída.
+function No-Robo([string[]]$comando, [string]$entrada = '') {
+  $i = New-Object System.Diagnostics.ProcessStartInfo
+  $i.FileName = (Get-Command docker -CommandType Application | Select-Object -First 1).Source
+  $i.Arguments = (@('compose', 'exec', '-T') + $comando) -join ' '
+  $i.WorkingDirectory = $Destino
+  $i.UseShellExecute = $false
+  $i.RedirectStandardInput = $true
+  $i.RedirectStandardOutput = $true
+  $i.RedirectStandardError = $true
+  $i.StandardOutputEncoding = $Utf8
+  $i.StandardErrorEncoding = $Utf8
+  $p = [Diagnostics.Process]::Start($i)
+  $erro = $p.StandardError.ReadToEndAsync()
+  $bytes = $Utf8.GetBytes($entrada)
+  $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+  $p.StandardInput.BaseStream.Close()
+  $saida = $p.StandardOutput.ReadToEnd()
+  $p.WaitForExit()
+  if ($p.ExitCode -ne 0) { throw "Um passo dentro do robô falhou: $($erro.Result.Trim())" }
+  return $saida
+}
+
+function Senha-Nova {
+  $b = New-Object byte[] 32
+  $r = [Security.Cryptography.RandomNumberGenerator]::Create()
+  $r.GetBytes($b); $r.Dispose()
+  return -join ($b | ForEach-Object { $_.ToString('x2') })
+}
+
+function Pede-Senha {
+  while ($true) {
+    $a = Read-Host 'Crie uma senha para o robô (8 letras ou mais)' -AsSecureString
+    $b = Read-Host 'Digite a mesma senha de novo' -AsSecureString
+    $a = (New-Object System.Net.NetworkCredential('', $a)).Password
+    $b = (New-Object System.Net.NetworkCredential('', $b)).Password
+    if ($a.Length -lt 8) { Write-Host 'A senha ficou curta. Vamos de novo.' -ForegroundColor Yellow; continue }
+    if ($a -cne $b) { Write-Host 'As duas não ficaram iguais. Vamos de novo.' -ForegroundColor Yellow; continue }
+    return $a
+  }
+}
+
+function Acha-Docker {
+  if (Get-Command docker -CommandType Application -ErrorAction SilentlyContinue) { return $true }
+  $bin = Join-Path $env:ProgramFiles 'Docker\Docker\resources\bin'
+  if (Test-Path (Join-Path $bin 'docker.exe')) { $env:Path = "$bin;$env:Path"; return $true }
+  return $false
+}
+
+function Instala-Docker {
+  Passo 'O robô precisa do Docker Desktop, que ainda não está neste computador'
+  $pc = Get-CimInstance Win32_ComputerSystem
+  $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+  if (-not $pc.HypervisorPresent -and -not $cpu.VirtualizationFirmwareEnabled) {
+    throw 'A "virtualização" está desligada na BIOS deste computador. Me mande esta mensagem no chat, que eu explico como ligar no seu modelo.'
+  }
+  Write-Host 'Ele é gratuito para empresas pequenas (menos de 250 pessoas e de US$ 10 milhões por ano).'
+  Write-Host 'Os termos estão em https://www.docker.com/legal/docker-subscription-service-agreement'
+  $ok = Read-Host 'Posso baixar e instalar agora? (cerca de 600 MB) Digite S e Enter'
+  if ($ok -notmatch '^[sS]') { throw 'Sem o Docker Desktop o robô não funciona. Nada foi instalado.' }
+  Write-Host 'O Windows vai pedir a sua permissão. Clique em Sim.'
+  if ((Roda 'wsl.exe' @('--status') -Quieto) -ne 0) {
+    Passo 'Ligando o recurso do Windows que o Docker usa (WSL)'
+    Start-Process wsl.exe -ArgumentList '--install', '--no-distribution' -Verb RunAs -Wait
+  }
+  $exe = Join-Path ([IO.Path]::GetTempPath()) 'DockerDesktopInstaller.exe'
+  Passo 'Baixando o Docker Desktop do site oficial'
+  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+  Invoke-WebRequest -Uri 'https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe' -OutFile $exe -UseBasicParsing
+  $assinatura = Get-AuthenticodeSignature $exe
+  if ($assinatura.Status -ne 'Valid' -or $assinatura.SignerCertificate.Subject -notmatch 'O="?Docker Inc') {
+    throw 'O arquivo do Docker não veio com a assinatura oficial. Nada foi instalado.'
+  }
+  Passo 'Instalando o Docker Desktop (alguns minutos)'
+  $p = Start-Process $exe -ArgumentList 'install', '--quiet' -Verb RunAs -Wait -PassThru
+  if ($p.ExitCode -notin 0, 3010) { throw "A instalação do Docker Desktop terminou com o código $($p.ExitCode)." }
+  Write-Host ''
+  Write-Host 'Docker instalado. Agora REINICIE o computador e dê dois cliques em "Instalar robô" de novo.' -ForegroundColor Green
+}
+
+function Liga-Docker {
+  if ((Roda 'docker' @('info') -Quieto) -eq 0) { return }
+  Passo 'Abrindo o Docker Desktop'
+  Write-Host 'Se ele mostrar os termos de uso, leia e clique em "Accept". Não precisa criar conta: use "Skip".'
+  $exe = Join-Path $env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'
+  if (Test-Path $exe) { Start-Process $exe }
+  $limite = (Get-Date).AddMinutes(10)
+  while ((Roda 'docker' @('info') -Quieto) -ne 0) {
+    if ((Get-Date) -gt $limite) { throw 'O Docker Desktop não ligou em 10 minutos. Abra o Docker Desktop, veja o que ele pede e rode de novo.' }
+    Start-Sleep -Seconds 5
+  }
+}
+
+function Copia-Programa {
+  $programa = Join-Path $Origem 'programa'
+  $certo = (Get-Content (Join-Path $programa 'app.sha256') -Raw).Trim()
+  $marca = Join-Path $Destino 'app.sha256'
+  foreach ($f in 'Dockerfile', 'docker-compose.yml', 'Caddyfile', 'copiar.sh') {
+    Grava (Join-Path $Destino $f) ([IO.File]::ReadAllText((Join-Path $programa $f), $Utf8))
+  }
+  if ((Test-Path $marca) -and ((Get-Content $marca -Raw).Trim() -eq $certo) -and (Test-Path (Join-Path $Destino 'app.tar.gz'))) { return }
+  Passo 'Copiando o programa'
+  $novo = Join-Path $Destino 'app.novo'
+  $s = [IO.File]::Create($novo)
+  try {
+    foreach ($parte in Get-ChildItem (Join-Path $programa 'app.tar.gz.*') | Sort-Object Name) {
+      $e = [IO.File]::OpenRead($parte.FullName)
+      try { $e.CopyTo($s) } finally { $e.Dispose() }
+    }
+  } finally { $s.Dispose() }
+  if ((Get-FileHash $novo -Algorithm SHA256).Hash -ne $certo) { throw 'Os arquivos do programa vieram incompletos. Me avise no chat, que eu envio de novo.' }
+  Move-Item $novo (Join-Path $Destino 'app.tar.gz') -Force
+  Grava $marca $certo
+}
+
+function Cria-Senhas($email) {
+  $banco = Senha-Nova
+  $arquivos = Senha-Nova
+  Grava (Join-Path $Destino 'robo.env') @"
+BETTER_AUTH_SECRET=$(Senha-Nova)
+BETTER_AUTH_URL=$Endereco
+ENCRYPTION_KEY=$(Senha-Nova)
+REALTIME_BROADCAST_SECRET=$(Senha-Nova)
+JAVASCRIPT_EXECUTOR_URL=http://127.0.0.1:3210
+JAVASCRIPT_EXECUTOR_TOKEN=$(Senha-Nova)
+DATABASE_URL=postgresql://chatbotx:$banco@banco:5432/chatbotx?schema=public
+REDIS_URL=redis://fila:6379
+NEXT_PUBLIC_BUILDER_URL=$Endereco
+NEXT_PUBLIC_EDITION=community
+PLATFORM_ADMIN_EMAIL=$email
+AUTH_DISABLE_SIGNUP=true
+S3_ENDPOINT=http://localhost:9100
+S3_ACCESS_KEY_ID=chatbotx
+S3_SECRET_ACCESS_KEY=$arquivos
+S3_BUCKET=chatbotx
+S3_REGION=us-west-2
+NEXT_PUBLIC_INTERNAL_STORAGE_URL=$Endereco/storage/
+SCHEDULER_BUCKET_RANGE=0-255
+BOT_PAUSE_DAYS_AFTER_APP_REPLY=7
+BOT_PAUSE_IGNORED_APP_REPLIES=Olá! Este é um aviso automático da Bessa Advocacia. Recebemos sua mensagem. Nosso atendimento é de segunda a sexta, das 9h às 11h e das 13h às 17h, e vamos responder no próximo horário.
+AI_HISTORY_LOOKBACK_HOURS=12
+SMTP_SERVER=smtp://localhost:25
+SMTP_FROM=robo@localhost
+"@
+  Grava (Join-Path $Destino '.env') "SENHA_BANCO=$banco`nSENHA_ARQUIVOS=$arquivos`n"
+}
+
+function Protege-Pasta($pasta) {
+  $eu = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+  if ((Roda 'icacls.exe' @($pasta, '/inheritance:r', '/grant:r', "*${eu}:(OI)(CI)F", '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', '/Q') -Quieto) -ne 0) {
+    Write-Host 'Aviso: não consegui restringir a pasta do robô a este usuário do Windows.' -ForegroundColor Yellow
+  }
+}
+
+function Prepara-Conta($email, $senha) {
+  $pedido = @{ email = $email; nome = 'Bessa Advocacia' }
+  if ($senha) { $pedido.senha = $senha }
+  $saida = No-Robo @('robo', 'node', 'node_modules/.pnpm/preparar.mjs') ($pedido | ConvertTo-Json -Compress)
+  $linha = $saida -split "`n" | Where-Object { $_ -like 'PREPARADO *' } | Select-Object -Last 1
+  if (-not $linha) { throw 'A conta não foi criada.' }
+  return $linha.Substring(10) | ConvertFrom-Json
+}
+
+function Cria-Atalho($nome, $url) {
+  $s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) "$nome.url"))
+  $s.TargetPath = $url
+  $s.Save()
+}
+
+# Liga o Docker, e com ele o robô, quando o Windows abre.
+function Liga-Com-O-Windows {
+  $s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Startup')) 'Robô do WhatsApp.lnk'))
+  $s.TargetPath = (Get-Command docker -CommandType Application | Select-Object -First 1).Source
+  $s.Arguments = 'desktop start'
+  $s.WindowStyle = 7
+  $s.Save()
+}
+
+try {
+  if (-not (Acha-Docker)) { Instala-Docker; exit 0 }
+  Liga-Docker
+  New-Item -ItemType Directory -Force (Join-Path $Destino 'copias') | Out-Null
+  $contaArquivo = Join-Path $Destino 'conta.json'
+  $email = $null
+  if (Test-Path $contaArquivo) { $email = ([IO.File]::ReadAllText($contaArquivo, $Utf8) | ConvertFrom-Json).email }
+
+  if ($TrocarSenha) {
+    if (-not $email) { throw 'O robô ainda não foi instalado.' }
+    Set-Location $Destino
+    [void](No-Robo @('-e', 'SO_SENHA=1', 'robo', 'node', 'node_modules/.pnpm/preparar.mjs') (@{ email = $email; nome = ''; senha = (Pede-Senha) } | ConvertTo-Json -Compress))
+    Write-Host "Senha trocada. O seu usuário é $email" -ForegroundColor Green
+    exit 0
+  }
+
+  $senha = $null
+  if (-not $email) {
+    Passo 'Seu acesso ao robô (fica só neste computador)'
+    while ($email -notmatch '^[^@\s"]+@[^@\s"]+\.[^@\s"]+$') { $email = (Read-Host 'Qual e-mail você quer usar para entrar?').Trim().ToLower() }
+    $senha = Pede-Senha
+    if (-not $SemAtalhos) { Protege-Pasta $Destino }
+  }
+  if (-not (Test-Path (Join-Path $Destino 'robo.env'))) { Cria-Senhas $email }
+  Copia-Programa
+  Set-Location $Destino
+
+  Passo 'Ligando o robô (na primeira vez baixa cerca de 1 GB e leva alguns minutos)'
+  if ((Roda 'docker' @('compose', '--progress', 'quiet', 'pull', '--ignore-buildable', '--quiet')) -ne 0) { throw 'Não consegui baixar os programas. Confira a internet e rode de novo.' }
+  if ((Roda 'docker' @('compose', '--progress', 'quiet', 'up', '-d', '--build', '--wait', '--wait-timeout', '900')) -ne 0) {
+    [void](Roda 'docker' @('compose', 'logs', '--tail', '30', 'robo'))
+    throw 'O robô não ligou. Me mande uma foto desta janela no chat.'
+  }
+
+  Passo 'Montando o atendimento do escritório'
+  $conta = Prepara-Conta $email $senha
+  Grava $contaArquivo (@{ email = $email } | ConvertTo-Json -Compress)
+  [void](No-Robo @('-e', "CHATBOTX_URL=http://127.0.0.1:3123", '-e', "CHATBOTX_TOKEN=$($conta.token)", 'robo', 'node', 'escritorio/montar.mjs'))
+  $cabecalho = @{ Authorization = "Bearer $($conta.token)" }
+  $chats = Invoke-RestMethod "$Endereco/api/v1/webchats?perPage=50" -Headers $cabecalho
+  $chat = $chats.data | Where-Object { $_.name -eq 'Chat de teste' } | Select-Object -First 1
+  if (-not $chat) {
+    $corpo = '{"name":"Chat de teste","brandColor":"#15803d","conversationStarters":[],"persistentMenus":[]}'
+    $chat = Invoke-RestMethod "$Endereco/api/v1/webchats" -Method Post -Headers $cabecalho -ContentType 'application/json' -Body $corpo
+  }
+  $chatUrl = "$Endereco/webchat?workspaceId=$($conta.espaco)&webchatId=$($chat.id)"
+
+  # O CRM lê este arquivo, guarda a ligação e apaga o arquivo.
+  $crm = Join-Path (Split-Path -Parent $Origem) 'CRM Bessa Advocacia'
+  if (Test-Path $crm) {
+    $temporario = Join-Path $crm 'ligacao-robo.novo'
+    Grava $temporario (@{ url = $Endereco; token = $conta.token } | ConvertTo-Json -Compress)
+    Move-Item $temporario (Join-Path $crm 'ligacao-robo.json') -Force
+    Write-Host '  Ligação com o CRM entregue. Ele passa a usar em alguns minutos.'
+  }
+
+  if (-not $SemAtalhos) {
+    Cria-Atalho 'Robô do WhatsApp' "$Endereco/"
+    Cria-Atalho 'Chat de teste do robô' $chatUrl
+    Liga-Com-O-Windows
+    Start-Process $chatUrl
+  }
+  Write-Host ''
+  Write-Host 'Pronto. O robô está ligado e há dois atalhos na área de trabalho.' -ForegroundColor Green
+  Write-Host "Para entrar no sistema, use $email e a senha que você criou."
+  Write-Host 'O seu número do WhatsApp ainda não está ligado.'
+} catch {
+  Write-Host ''
+  Write-Host "Não deu certo: $($_.Exception.Message)" -ForegroundColor Red
+  exit 1
+}

@@ -1,0 +1,115 @@
+# Robô no computador do escritório. As senhas ficam em robo.env e .env, criados pelo instalador.
+# Tudo atende só neste computador (127.0.0.1).
+name: robo-whatsapp
+
+x-logs: &logs
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  banco:
+    image: timescale/timescaledb:2.27.2-pg18
+    restart: unless-stopped
+    shm_size: 256m
+    environment:
+      POSTGRES_DB: chatbotx
+      POSTGRES_USER: chatbotx
+      POSTGRES_PASSWORD: ${SENHA_BANCO:?}
+      TS_TUNE_MEMORY: 1GB
+      TS_TUNE_NUM_CPUS: "2"
+      TIMESCALEDB_TELEMETRY: "off"
+    volumes: ["banco:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-d", "chatbotx", "-U", "chatbotx"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    logging: *logs
+
+  fila:
+    image: redis:8.8.0-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: ["fila:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging: *logs
+
+  arquivos:
+    image: rustfs/rustfs:1.0.0-beta.8
+    restart: unless-stopped
+    command: server /data
+    environment: &arquivos
+      RUSTFS_ACCESS_KEY: chatbotx
+      RUSTFS_SECRET_KEY: ${SENHA_ARQUIVOS:?}
+    volumes: ["arquivos:/data"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    logging: *logs
+
+  # Leitura livre só na pasta "public"; o resto exige link assinado.
+  arquivos-preparo:
+    image: rustfs/rc:v0.1.22
+    depends_on:
+      arquivos: { condition: service_healthy }
+    environment: *arquivos
+    entrypoint: >
+      /bin/sh -c "rc alias set local http://arquivos:9000 $${RUSTFS_ACCESS_KEY} $${RUSTFS_SECRET_KEY}
+      && rc mb local/chatbotx --ignore-existing
+      && touch /tmp/empty && rc cp /tmp/empty local/chatbotx/public/
+      && rc anonymous set download local/chatbotx/public"
+
+  robo:
+    image: robo-whatsapp:local
+    build: .
+    init: true
+    restart: unless-stopped
+    env_file: robo.env
+    depends_on:
+      banco: { condition: service_healthy }
+      fila: { condition: service_healthy }
+      arquivos-preparo: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3123/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 240s
+    logging: *logs
+
+  porta:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    ports: ["127.0.0.1:3123:3123", "127.0.0.1:9100:9100"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro"]
+    depends_on:
+      robo: { condition: service_healthy }
+    logging: *logs
+
+  copia:
+    image: timescale/timescaledb:2.27.2-pg18
+    restart: unless-stopped
+    environment:
+      TZ: America/Sao_Paulo
+      PGPASSWORD: ${SENHA_BANCO:?}
+    depends_on:
+      robo: { condition: service_healthy }
+    volumes:
+      - arquivos:/arquivos:ro
+      - ./copias:/copias
+      - ./copiar.sh:/copiar.sh:ro
+    entrypoint: ["sh", "/copiar.sh"]
+    logging: *logs
+
+volumes:
+  banco:
+  fila:
+  arquivos:

@@ -1,0 +1,95 @@
+// Primeira configuração: cria a conta do dono, o espaço de trabalho e a chave da API.
+// Recebe {email, senha, nome} pela entrada e responde {espaco, token} em uma linha.
+// Pode rodar de novo: o que já existe é mantido, e uma senha nova substitui a anterior.
+import { readFileSync } from "node:fs"
+import {
+  workspaceApiTokenService,
+  workspaceService,
+} from "@chatbotx.io/business"
+import { platformAdminService } from "@chatbotx.io/business/platform-admin"
+import { generateWorkspaceToken } from "@chatbotx.io/business/workspace-api-token/credentials"
+import { and, db, eq } from "@chatbotx.io/database/client"
+import { accountModel, userModel } from "@chatbotx.io/database/schema"
+import { hashPassword } from "better-auth/crypto"
+
+const NOME_DA_CHAVE = "Escritório"
+
+async function preparar() {
+  const { email, senha, nome } = JSON.parse(readFileSync(0, "utf8")) as {
+    email: string
+    senha?: string
+    nome: string
+  }
+  let user = await db.query.userModel.findFirst({ where: { email } })
+  if (!user) {
+    if (!senha) {
+      throw new Error("Falta a senha da conta nova.")
+    }
+    ;[user] = await db
+      .insert(userModel)
+      .values({ email, name: nome, emailVerified: true })
+      .returning()
+    await db.insert(accountModel).values({
+      accountId: user.id,
+      providerId: "credential",
+      userId: user.id,
+      password: await hashPassword(senha),
+    })
+  } else if (senha) {
+    await db
+      .update(accountModel)
+      .set({ password: await hashPassword(senha) })
+      .where(
+        and(
+          eq(accountModel.userId, user.id),
+          eq(accountModel.providerId, "credential"),
+        ),
+      )
+  }
+  if (process.env.SO_SENHA) {
+    return { senha: "trocada" }
+  }
+  await platformAdminService.provisionBootstrapAdmin({ email })
+
+  const espaco =
+    (await db.query.workspaceModel.findFirst({
+      where: { ownerId: user.id },
+    })) ??
+    (await workspaceService.create({
+      data: { name: nome, ownerId: user.id, timezone: "America/Sao_Paulo" },
+      createdBy: user.id,
+    }))
+
+  // A chave só aparece quando é criada; ao preparar de novo, a antiga sai.
+  for (const antiga of await workspaceApiTokenService.listTokens({
+    workspaceId: espaco.id,
+  })) {
+    if (antiga.name === NOME_DA_CHAVE) {
+      await workspaceApiTokenService.deleteToken({
+        id: antiga.id,
+        workspaceId: espaco.id,
+      })
+    }
+  }
+  const { token, tokenHash, tokenPrefix } = await generateWorkspaceToken()
+  await workspaceApiTokenService.createToken({
+    workspaceId: espaco.id,
+    name: NOME_DA_CHAVE,
+    permission: "full",
+    tokenHash,
+    tokenPrefix,
+    scopes: null,
+  })
+  return { espaco: espaco.id, token }
+}
+
+preparar().then(
+  (resposta) => {
+    process.stdout.write(`\nPREPARADO ${JSON.stringify(resposta)}\n`)
+    process.exit(0)
+  },
+  (erro) => {
+    process.stderr.write(`${erro?.stack ?? erro}\n`)
+    process.exit(1)
+  },
+)
