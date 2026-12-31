@@ -118,7 +118,7 @@ São dois fluxos, com as perguntas em `escritorio.json` (`acidentes`). A pessoa 
 - O robô só coleta: não diz se há direito.
 - O cartão vai para "Novos casos" com as linhas "Tipo de caso" e "Data do acidente"; as outras respostas ficam no relato. `-` quer dizer não perguntado ou sem resposta.
 - "Avaliar também" aponta quem pode ter o outro caso, sem repetir as perguntas.
-- Quem para de responder por 12 horas (`horasSemResposta`) entra no quadro com o que já respondeu, e "Respondeu tudo: Não".
+- Quem para de responder recebe um lembrete em 2 horas (`lembrete.avisaEm`). Se continuar em silêncio por mais 10 (`desisteEm`), ganha a etiqueta "Parou de responder" e entra no quadro com o que já respondeu. Nos fluxos de acidente, vai com "Respondeu tudo: Não". Vale para as perguntas de tocar; as de escrever seguem sozinhas depois de 12 horas.
 
 ## Cópia de segurança
 

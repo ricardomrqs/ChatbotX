@@ -2,12 +2,13 @@
 
 import { Button } from "@chatbotx.io/ui/components/ui/button"
 import { cn } from "@chatbotx.io/ui/lib/utils"
-import { SearchIcon, SlidersHorizontalIcon } from "lucide-react"
+import { ListChecksIcon, SearchIcon, SlidersHorizontalIcon } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { type ReactNode, useState } from "react"
 import { TagFilter } from "@/features/conversations/components/filters/tag-filter"
 import type { InboxUrlFilters } from "@/features/conversations/lib/conversation-filter-url"
 import { authClient } from "@/lib/auth/auth-client"
+import { useSelectionStore } from "./selection-store"
 import { StateTabs } from "./state-tabs"
 
 export const OFFICE_PILL_CLASS =
@@ -58,6 +59,9 @@ export function OfficeListHeader({
   const t = useTranslations("officeInbox")
   const { data: session } = authClient.useSession()
   const [isExpanded, setIsExpanded] = useState(false)
+  const isSelecting = useSelectionStore((state) => state.selected !== null)
+  const startSelecting = useSelectionStore((state) => state.start)
+  const stopSelecting = useSelectionStore((state) => state.stop)
   const mine = session ? `u_${session.user.id}` : null
   const isMine =
     mine !== null &&
@@ -73,6 +77,18 @@ export function OfficeListHeader({
         <div className="flex items-center gap-1">
           <h1 className="flex-1 font-bold text-xl">{t("title")}</h1>
           {actions}
+          <Button
+            aria-label={t("select")}
+            aria-pressed={isSelecting}
+            className={cn("px-2", isSelecting && "text-primary")}
+            onClick={isSelecting ? stopSelecting : startSelecting}
+            size="sm"
+            title={t("select")}
+            type="button"
+            variant="ghost"
+          >
+            <ListChecksIcon />
+          </Button>
           <Button
             aria-expanded={isExpanded}
             aria-label={t("moreFilters")}

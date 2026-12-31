@@ -261,9 +261,21 @@ function criarFluxo() {
       }
     },
     // Quem escreve em vez de tocar recebe as opções mais uma vez; se escrever de novo, vai para a equipe.
-    // Com `horas`, quem para de responder também segue para `desiste`, depois desse tempo.
+    // Quem para de responder recebe a pergunta mais uma vez e, se continuar em silêncio, ganha a
+    // etiqueta "Parou de responder" e segue para `silencio` (os tempos estão em escritorio.json;
+    // sem `silencio`, o fluxo termina; com `false`, não há lembrete).
     // Uma opção pode levar a um passo de outro fluxo: { flowId, nodeId }.
-    menu(k, name, x, y, text, opcoes, desiste, horas) {
+    menu(
+      k,
+      name,
+      x,
+      y,
+      text,
+      opcoes,
+      desiste,
+      silencio = desiste,
+      ultima = false,
+    ) {
       const quickReplies = opcoes.map(([label, para, steps = []]) => {
         if (para.flowId) {
           return {
@@ -292,17 +304,30 @@ function criarFluxo() {
         target: { buttonType: "startAnotherNode", beforeStep: irPara(desiste) },
       }
       liga(k, retry.id, desiste)
+      const comLembrete = silencio !== false
+      const { avisaEm, desisteEm, texto: chamada } = e.lembrete
+      const depois = ultima ? `parou ${k}` : `${k} de novo`
       const followUp = {
         id: novoId(),
-        enabled: Boolean(horas),
-        duration: horas ?? 1,
+        enabled: comLembrete,
+        duration: ultima ? desisteEm : avisaEm,
         unit: "hours",
-        target: horas
-          ? { buttonType: "startAnotherNode", beforeStep: irPara(desiste) }
+        target: comLembrete
+          ? { buttonType: "startAnotherNode", beforeStep: irPara(depois) }
           : null,
       }
-      if (horas) {
-        liga(k, followUp.id, desiste)
+      if (comLembrete) {
+        liga(k, followUp.id, depois)
+      }
+      if (comLembrete && ultima) {
+        this.acao(
+          depois,
+          "Parou de responder",
+          x + 180,
+          y - 240,
+          [this.etiqueta("Parou de responder")],
+          silencio,
+        )
       }
       node(k, "sendMessage", name, x, y, {
         beforeStep: canal(),
@@ -313,6 +338,21 @@ function criarFluxo() {
           retry,
         },
       })
+      if (comLembrete && !ultima) {
+        const insiste = `${chamada}\n\n${text}`
+        const lembrete = `${name} (lembrete)`
+        this.menu(
+          depois,
+          lembrete,
+          x,
+          y - 160,
+          insiste,
+          opcoes,
+          desiste,
+          silencio,
+          true,
+        )
+      }
     },
     pergunta(
       k,
@@ -510,7 +550,6 @@ function passarParaEquipe(f, x, y) {
 const SEM_RESPOSTA = "-"
 async function fluxoDeAcidente(f) {
   const t = criarFluxo()
-  const horas = e.acidentes.horasSemResposta
   const chave = (q) => q.chave ?? q.campo
   const campos = [...new Set(f.perguntas.flatMap((q) => q.campo ?? []))]
   t.mensagem("aviso", "Aviso", -720, 0, e.textos.casoNovo, "limpa")
@@ -571,7 +610,7 @@ async function fluxoDeAcidente(f) {
           ],
         ]
       })
-      t.menu(chave(q), q.campo, x, 0, q.texto, opcoes, "ficha", horas)
+      t.menu(chave(q), q.campo, x, 0, q.texto, opcoes, "ficha")
     } else {
       const repete = `Não entendi. ${q.texto}`
       t.pergunta(chave(q), q.campo, x, 0, q.texto, q.campo, repete, proximo)
@@ -624,12 +663,20 @@ async function fluxoDeAcidente(f) {
       ].join("\n"),
     }
     t.acao("grava", "Enviar o caso ao CRM", x + 720, 0, [
+      t.etiqueta("Caso registrado"),
       nota,
       t.crm("grava", "novo", envio, "confere", "cartao"),
     ])
     t.acao("cartao", "CRM não respondeu", x + 720, -180, [cartao], "confere")
   } else {
-    t.acao("grava", "Registrar o caso", x + 720, 0, [nota, cartao], "confere")
+    t.acao(
+      "grava",
+      "Registrar o caso",
+      x + 720,
+      0,
+      [t.etiqueta("Caso registrado"), nota, cartao],
+      "confere",
+    )
   }
   const confere = e.textos.confere.replace("{{Assunto}}", f.nome)
   t.mensagem("confere", "Conferir os dados", x + 1080, 0, confere, "horas")
@@ -689,6 +736,7 @@ function andamento(f, x, y, duvida, semTexto) {
       ["Não, obrigado", "fim"],
     ],
     duvida,
+    false,
   )
   f.mensagem("fim", "Fim", x + 1440, y, fim)
 }
@@ -792,7 +840,14 @@ function casoNovo(t) {
   )
   descobrirOrigem(t, "ficha", 2160, 200, "grava")
   if (!CRM_URL) {
-    t.acao("grava", "Registrar o caso", 2520, 200, [nota, cartao], "confere")
+    t.acao(
+      "grava",
+      "Registrar o caso",
+      2520,
+      200,
+      [t.etiqueta("Caso registrado"), nota, cartao],
+      "confere",
+    )
     return
   }
   const campos = {
@@ -802,6 +857,7 @@ function casoNovo(t) {
     resumo: "{{Resumo do caso}}",
   }
   t.acao("grava", "Enviar o caso ao CRM", 2520, 200, [
+    t.etiqueta("Caso registrado"),
     nota,
     t.crm("grava", "novo", campos, "confere", "cartao"),
   ])
@@ -910,6 +966,7 @@ t.menu(
     ["Horário e endereço", "endereco"],
   ],
   "horas",
+  null,
 )
 t.mensagem("endereco", "Horário e endereço", 360, 700, e.textos.endereco)
 casoNovo(t)

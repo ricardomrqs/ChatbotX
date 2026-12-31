@@ -8,7 +8,10 @@ import { notFound, redirect } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 import { env } from "@/env"
 import { listConversations } from "@/features/conversations/queries/list-conversations.query"
-import { CONVERSATION_OVERVIEW_DEFAULT_DAYS } from "@/features/conversations/schema/overview"
+import {
+  CONVERSATION_OVERVIEW_DEFAULT_DAYS,
+  conversationOverviewRequest,
+} from "@/features/conversations/schema/overview"
 import type { ListConversationsResponse } from "@/features/conversations/schema/resource"
 import { OfficeHome } from "@/features/office-shell/office-home"
 import { requireContactsAccess } from "@/lib/auth/require-workspace-permission"
@@ -37,8 +40,10 @@ const dayPeriodOf = (hour: number): "morning" | "afternoon" | "evening" => {
 
 export default async function HomePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ workspaceId: string }>
+  searchParams: Promise<{ days?: string | string[] }>
 }) {
   const workspaceId = getIdFromParams(await params, "workspaceId")
   if (!workspaceId) {
@@ -47,6 +52,11 @@ export default async function HomePage({
   if (!env.OFFICE_INBOX) {
     return redirect(`/space/${workspaceId}`)
   }
+  // An unusable `days` in the address falls back to the usual period.
+  const period = conversationOverviewRequest.safeParse(await searchParams)
+  const days = period.success
+    ? period.data.days
+    : CONVERSATION_OVERVIEW_DEFAULT_DAYS
   const contactScope = await requireContactsAccess(workspaceId)
   const userAndWorkspace = await getCurrentUserAndTargetWorkspace(workspaceId)
   if (!userAndWorkspace) {
@@ -63,7 +73,7 @@ export default async function HomePage({
     getTranslations("officeShell"),
     getConversationOverview({
       workspaceId,
-      days: CONVERSATION_OVERVIEW_DEFAULT_DAYS,
+      days,
       scope,
     }),
     listConversations(

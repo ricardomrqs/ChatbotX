@@ -6,7 +6,7 @@ import {
   AvatarImage,
 } from "@chatbotx.io/ui/components/ui/avatar"
 import { cn } from "@chatbotx.io/ui/lib/utils"
-import { TagIcon } from "lucide-react"
+import { CheckIcon, TagIcon } from "lucide-react"
 import { useFormatter, useTranslations } from "next-intl"
 import { useChatStore } from "@/features/chat/store/chat-store-provider"
 import { contactDisplayName } from "@/features/contacts/lib/contact-display-name"
@@ -23,6 +23,7 @@ import { isAudioTranscript } from "./lib/message-sender"
 import { type Responder, responderOf } from "./lib/responder"
 import { toneOf } from "./lib/tone-of"
 import { ResponderIcon, useResponderLabel } from "./responder-label"
+import { useSelectionStore } from "./selection-store"
 import { OFFICE_STATE_VISUALS } from "./state-visuals"
 
 const RESPONDER_TONE = {
@@ -76,6 +77,12 @@ export function OfficeConversationItem({
   const isActive = useChatStore(
     (state) => state.activeConversationId === conversation.id,
   )
+  const isSelecting = useSelectionStore((state) => state.selected !== null)
+  const isSelected = useSelectionStore(
+    (state) =>
+      state.selected?.some(({ id }) => id === conversation.id) ?? false,
+  )
+  const toggleSelected = useSelectionStore((state) => state.toggle)
   const clearManuallyUnread = useChatStore((state) => state.clearManuallyUnread)
   const markConversationRead = useMarkConversationRead()
   const { name: brand } = useTenantSettings()
@@ -97,12 +104,17 @@ export function OfficeConversationItem({
   return (
     <button
       aria-current={isActive || undefined}
+      aria-pressed={isSelecting ? isSelected : undefined}
       className={cn(
         "flex w-full gap-3 border-b px-4 py-3 text-start outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         isActive &&
           "bg-accent shadow-[inset_3px_0_0_var(--primary)] hover:bg-accent",
       )}
       onClick={() => {
+        if (isSelecting) {
+          toggleSelected(conversation)
+          return
+        }
         onSelect()
         if (isActive) {
           clearManuallyUnread(conversation.id)
@@ -111,6 +123,17 @@ export function OfficeConversationItem({
       }}
       type="button"
     >
+      {isSelecting && (
+        <span
+          aria-hidden
+          className={cn(
+            "flex size-5 shrink-0 items-center justify-center self-center rounded border",
+            isSelected && "border-primary bg-primary text-primary-foreground",
+          )}
+        >
+          {isSelected && <CheckIcon className="size-3.5" />}
+        </span>
+      )}
       <Avatar className="size-11">
         <AvatarImage alt="" className="object-cover" src={avatarUrl} />
         <AvatarFallback

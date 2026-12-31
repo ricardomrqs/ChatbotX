@@ -2,6 +2,14 @@
 # Uma cópia por dia em que o computador fica ligado: banco e arquivos.
 # Uma para cada dia da semana (1 = segunda); a da semana seguinte fica no lugar da anterior.
 umask 077
+# "antes": uma cópia do banco, feita pelo instalador antes de trocar a versão.
+if [ "$1" = antes ]; then
+  mkdir -p /copias/antes-da-troca
+  pg_dump -h banco -U chatbotx -d chatbotx -Fc -f /copias/antes-da-troca/banco.novo &&
+    mv /copias/antes-da-troca/banco.novo /copias/antes-da-troca/banco.dump &&
+    date +%Y-%m-%d >/copias/antes-da-troca/data.txt
+  exit
+fi
 while :; do
   HOJE=$(date +%Y-%m-%d)
   DIA=/copias/$(date +%u)

@@ -35,6 +35,9 @@ vi.mock("react-virtuoso", () => ({
   },
 }))
 
+vi.mock("@/features/office-inbox/selection-bar", () => ({
+  SelectionBar: () => null,
+}))
 vi.mock("@/features/office-inbox/office-conversation-item", () => ({
   OfficeConversationItem: () => null,
 }))

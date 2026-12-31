@@ -27,6 +27,7 @@ export const ScheduleJobData = {
   cleanupWebhookExecutions: "cleanupWebhookExecutions",
   scanSmartDelay: "scanSmartDelay",
   scanAppointmentReminders: "scanAppointmentReminders",
+  sendScheduledMessages: "sendScheduledMessages",
   scanAbandonedCarts: "scanAbandonedCarts",
   repairPendingAdClicks: "repairPendingAdClicks",
   expireUnpaidOrders: "expireUnpaidOrders",
@@ -298,6 +299,12 @@ export const scheduleJobScanAppointmentRemindersDataSchema = z.object({
 export type ScheduleJobScanAppointmentReminders = {
   type: typeof ScheduleJobData.scanAppointmentReminders
   data: z.infer<typeof scheduleJobScanAppointmentRemindersDataSchema>
+}
+
+/** Every minute: sends the Inbox messages scheduled for up to now. */
+export type ScheduleJobSendScheduledMessages = {
+  type: typeof ScheduleJobData.sendScheduledMessages
+  data: Record<string, never>
 }
 
 /** Every minute: logs the ad touch of a click whose live write never finished. */
@@ -771,6 +778,7 @@ export type ScheduleJobData =
   | ScheduleJobCleanupWebhookExecutions
   | ScheduleJobScanSmartDelay
   | ScheduleJobScanAppointmentReminders
+  | ScheduleJobSendScheduledMessages
   | ScheduleJobScanAbandonedCarts
   | ScheduleJobRepairPendingAdClicks
   | ScheduleJobExpireUnpaidOrders

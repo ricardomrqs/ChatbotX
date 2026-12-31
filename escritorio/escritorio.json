@@ -99,6 +99,11 @@
       "falar com o ricardo"
     ]
   },
+  "lembrete": {
+    "avisaEm": 2,
+    "desisteEm": 10,
+    "texto": "Oi! Para eu continuar o seu atendimento, falta só a sua resposta."
+  },
   "textos": {
     "boasVindas": "Olá! Este é o atendimento automático da Bessa Advocacia, em Uberaba/MG.\n\nVou fazer algumas perguntas rápidas e depois o advogado continua a conversa com você. Suas respostas são usadas só para o seu atendimento: https://www.bessaadvocacia.com.br/privacidade/\n\nComo podemos ajudar?",
     "casoNovo": "Vou fazer algumas perguntas automáticas e rápidas. Depois, o advogado continua a conversa com você. Suas respostas são usadas só para o seu atendimento: https://www.bessaadvocacia.com.br/privacidade/",
@@ -195,7 +200,6 @@
         "avaliar": "Indenização por acidente"
       }
     ],
-    "horasSemResposta": 12,
     "fluxos": [
       {
         "nome": "Auxílio-acidente",

@@ -6,7 +6,7 @@ import type { ScheduleJobData } from "@chatbotx.io/worker-config"
  * boundary (`startOfMinute`) or start user-scheduled sends stay on
  * "* * * * *" and are deliberately NOT listed here: enqueueBroadcast,
  * enqueueRecurringBroadcasts, enqueueMarketingMessages, evaluateTriggers,
- * evaluateDateTimeWebhooks.
+ * evaluateDateTimeWebhooks, sendScheduledMessages.
  */
 const EVERY_MINUTE_SECOND_OFFSETS = {
   // Smallest offsets for the two deadline-driven jobs. Both already act up to

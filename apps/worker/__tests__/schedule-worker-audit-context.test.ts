@@ -24,6 +24,7 @@ vi.mock("@chatbotx.io/worker-config", async (importOriginal) => {
       cleanupWebhookExecutions: "cleanupWebhookExecutions",
       scanSmartDelay: "scanSmartDelay",
       scanAppointmentReminders: "scanAppointmentReminders",
+      sendScheduledMessages: "sendScheduledMessages",
       syncUserQuota: "syncUserQuota",
       reconcileTenants: "reconcileTenants",
       maintainMacPartitions: "maintainMacPartitions",

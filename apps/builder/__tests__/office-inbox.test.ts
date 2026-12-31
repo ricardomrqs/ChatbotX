@@ -31,9 +31,17 @@ import {
   crmImageEditorUrl,
 } from "@/features/office-inbox/lib/office-inbox-settings"
 import { responderOf } from "@/features/office-inbox/lib/responder"
-import { takeOverAnsweredConversation } from "@/features/office-inbox/lib/take-over-conversation"
+import {
+  signedText,
+  takeOverAnsweredConversation,
+} from "@/features/office-inbox/lib/take-over-conversation"
 import { toneOf } from "@/features/office-inbox/lib/tone-of"
+import {
+  takeOneOffReply,
+  useOneOffReplyStore,
+} from "@/features/office-inbox/one-off-reply-store"
 import { splitOriginTags } from "@/features/office-shell/lib/origin-tags"
+import { progressOf } from "@/features/office-shell/lib/progress-tags"
 
 const conversation = {
   id: "10",
@@ -200,5 +208,42 @@ describe("home page", () => {
 
   it("keeps the colour of a contact", () => {
     expect(toneOf("118475167")).toBe(toneOf("118475167"))
+  })
+})
+
+describe("one-off reply", () => {
+  it("covers only the next message of that conversation", () => {
+    useOneOffReplyStore.getState().toggle("a")
+    expect(takeOneOffReply("b", undefined)).toBe(false)
+    expect(takeOneOffReply("a", undefined)).toBe(true)
+    expect(takeOneOffReply("a", undefined)).toBe(false)
+  })
+
+  it("covers every part of a message with files", () => {
+    useOneOffReplyStore.getState().toggle("a")
+    expect(takeOneOffReply("a", "batch")).toBe(true)
+    expect(takeOneOffReply("a", "batch")).toBe(true)
+    expect(takeOneOffReply("a", "other")).toBe(false)
+  })
+})
+
+describe("signature", () => {
+  it("puts the sender's name on top, never breaking the bold", () => {
+    expect(signedText("Bom dia", "Ricardo * Bessa")).toBe(
+      "*Ricardo  Bessa:*\nBom dia",
+    )
+    expect(signedText("Bom dia", " ")).toBe("Bom dia")
+  })
+})
+
+describe("progress of new contacts", () => {
+  it("counts the robot's tags and leaves a missing one at zero", () => {
+    expect(
+      progressOf([{ id: "1", name: "Caso registrado", contacts: 4 }]),
+    ).toEqual({
+      started: { contacts: 0, tagId: null },
+      registered: { contacts: 4, tagId: "1" },
+      stopped: { contacts: 0, tagId: null },
+    })
   })
 })

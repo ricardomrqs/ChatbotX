@@ -8,7 +8,11 @@ import {
 import { zodBigintAsString } from "@chatbotx.io/utils"
 import { getTranslations } from "next-intl/server"
 import { env } from "@/env"
-import { takeOverAnsweredConversation } from "@/features/office-inbox/lib/take-over-conversation"
+import {
+  officeSendMarker,
+  signedText,
+  takeOverAnsweredConversation,
+} from "@/features/office-inbox/lib/take-over-conversation"
 import { TranslationNotSentException } from "@/features/translation/lib/errors"
 import { sendOutgoing } from "@/features/translation/lib/send-outgoing"
 import { assertConversationAccessForCaller } from "@/lib/public-api/member-scope"
@@ -36,11 +40,15 @@ const refusalMessage = async (error: ChatbotXException): Promise<string> =>
 
 export const createMessageAction = workspaceActionClient
   .bindArgsSchemas([zodBigintAsString(), zodBigintAsString()])
-  .inputSchema(createMessageWithRoutingBypassRequest.and(batchPartMarker))
+  .inputSchema(
+    createMessageWithRoutingBypassRequest
+      .and(batchPartMarker)
+      .and(officeSendMarker),
+  )
   .action(async (props) => {
     const {
       bindArgsParsedInputs: [workspaceId, conversationId],
-      parsedInput: { isBatchPart, ...parsedInput },
+      parsedInput: { isBatchPart, isOneOffReply, isSigned, ...parsedInput },
       ctx,
     } = props
 
@@ -78,11 +86,20 @@ export const createMessageAction = workspaceActionClient
         workspaceId,
         conversation,
         contactInbox,
-        input: parsedInput,
+        input:
+          env.OFFICE_INBOX &&
+          isSigned &&
+          "text" in parsedInput &&
+          parsedInput.text
+            ? {
+                ...parsedInput,
+                text: signedText(parsedInput.text, ctx.user.name ?? ""),
+              }
+            : parsedInput,
         user: ctx.user,
         sendFrom: "inbox",
       })
-      if (env.OFFICE_INBOX && !("flowId" in parsedInput)) {
+      if (env.OFFICE_INBOX && !isOneOffReply && !("flowId" in parsedInput)) {
         await takeOverAnsweredConversation({
           workspaceId,
           conversation,

@@ -8,7 +8,12 @@ import {
   useSidebar,
 } from "@chatbotx.io/ui/components/ui/sidebar"
 import { cn } from "@chatbotx.io/ui/lib/utils"
-import { ChevronDownIcon, HouseIcon, LayoutGridIcon } from "lucide-react"
+import {
+  CalendarClockIcon,
+  ChevronDownIcon,
+  HouseIcon,
+  LayoutGridIcon,
+} from "lucide-react"
 import { usePathname } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { type ComponentProps, useState } from "react"
@@ -78,6 +83,13 @@ export function OfficeSidebarMenu({
               return titleKey ? { ...item, title: t(titleKey) } : item
             }),
         )
+        if (labelKey === "service" && group.length > 0) {
+          group.splice(1, 0, {
+            title: t("scheduled"),
+            url: `/space/${workspaceId}/scheduled`,
+            icon: CalendarClockIcon,
+          })
+        }
         return group.length > 0 ? (
           <NavMain
             disabledTooltip={disabledTooltip}

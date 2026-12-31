@@ -3,6 +3,8 @@
 import { useTranslations } from "next-intl"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
+import { takeOneOffReply } from "@/features/office-inbox/one-off-reply-store"
+import { useSignatureStore } from "@/features/office-inbox/signature-store"
 import { useWorkspaceId } from "@/hooks/routing"
 import { useChatStore } from "../../chat/store/chat-store-provider"
 import { readSentTranslation } from "../../translation/lib/sent-translation"
@@ -152,13 +154,16 @@ export const useSendQueueRunner = (props: {
         setOutgoingStatus([item.clientId], "translating")
       }
       try {
-        const result = await createMessageAction(
-          workspaceId,
-          conversationId,
-          item.batchId === undefined
-            ? item.input
-            : { ...item.input, isBatchPart: true },
-        )
+        const result = await createMessageAction(workspaceId, conversationId, {
+          ...item.input,
+          ...(item.batchId !== undefined && { isBatchPart: true as const }),
+          ...(takeOneOffReply(conversationId, item.batchId) && {
+            isOneOffReply: true as const,
+          }),
+          ...(useSignatureStore.getState().isSigning && {
+            isSigned: true as const,
+          }),
+        })
         if (result?.serverError) {
           fail(result.serverError)
           return

@@ -20,9 +20,11 @@ import {
 import { toneOf } from "@/features/office-inbox/lib/tone-of"
 import { OFFICE_STATE_VISUALS } from "@/features/office-inbox/state-visuals"
 import { splitOriginTags } from "./lib/origin-tags"
+import { progressOf } from "./lib/progress-tags"
 
 const CARD = "rounded-xl border bg-card shadow-xs"
 const MAX_BARS = 6
+const PERIODS = [7, 30, 90] as const
 const HOME_STATES = [
   { labelKey: "waitingTitle", state: "waiting" },
   { labelKey: "withRobot", state: "bot" },
@@ -90,7 +92,9 @@ export async function OfficeHome({
         />
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <ProgressSection overview={overview} workspaceId={workspaceId} />
+
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section className={CARD}>
           <div className="flex items-center justify-between gap-3 border-b px-5 py-3.5">
             <h2 className="font-bold text-lg">{t("waitingTitle")}</h2>
@@ -138,6 +142,98 @@ export async function OfficeHome({
         </div>
       </div>
     </div>
+  )
+}
+
+/** From the first message to a registered case, in the chosen period. */
+async function ProgressSection({
+  overview: { counts, days, tags },
+  workspaceId,
+}: {
+  overview: ConversationOverviewResource
+  workspaceId: string
+}) {
+  const t = await getTranslations("officeShell")
+  const { registered, started, stopped } = progressOf(tags)
+  const steps = [
+    { label: t("progressNew"), value: counts.newContacts, tagId: null },
+    {
+      label: t("progressStarted"),
+      value: started.contacts,
+      tagId: started.tagId,
+    },
+    {
+      label: t("progressRegistered"),
+      value: registered.contacts,
+      tagId: registered.tagId,
+    },
+    {
+      label: t("progressStopped"),
+      value: stopped.contacts,
+      tagId: stopped.tagId,
+    },
+  ]
+  return (
+    <section className={CARD}>
+      <div className="flex flex-wrap items-center gap-3 border-b px-5 py-3.5">
+        <h2 className="flex-1 font-bold text-lg">{t("progressTitle")}</h2>
+        <nav aria-label={t("period")} className="flex gap-1">
+          {PERIODS.map((period) => (
+            <Link
+              aria-current={period === days ? "true" : undefined}
+              className={buttonVariants({
+                size: "sm",
+                variant: period === days ? "secondary" : "ghost",
+              })}
+              href={`/space/${workspaceId}/home?days=${period}`}
+              key={period}
+              scroll={false}
+            >
+              {t("periodDays", { days: period })}
+            </Link>
+          ))}
+        </nav>
+      </div>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-5 px-5 py-4 lg:grid-cols-4">
+        {steps.map(({ label, tagId, value }) => {
+          const share =
+            counts.newContacts > 0
+              ? Math.min(100, Math.round((value / counts.newContacts) * 100))
+              : 0
+          return (
+            <div key={label}>
+              <dt className="text-muted-foreground text-sm">{label}</dt>
+              <dd className="mt-0.5 flex items-baseline gap-2">
+                <span className="font-bold text-2xl tabular-nums">{value}</span>
+                <span className="text-muted-foreground text-sm tabular-nums">
+                  {share}%
+                </span>
+                {tagId && value > 0 && (
+                  <Link
+                    className="ms-auto text-primary text-sm hover:underline"
+                    href={`/space/${workspaceId}/inbox?tagIds=${tagId}`}
+                  >
+                    {t("see")}
+                  </Link>
+                )}
+              </dd>
+              <span
+                aria-hidden
+                className="mt-2 block h-1.5 overflow-hidden rounded-full bg-muted"
+              >
+                <span
+                  className="block h-full rounded-full bg-chart-2"
+                  style={{ width: `${share}%` }}
+                />
+              </span>
+            </div>
+          )
+        })}
+      </dl>
+      <p className="border-t px-5 py-3 text-muted-foreground text-sm">
+        {t("progressNote")}
+      </p>
+    </section>
   )
 }
 

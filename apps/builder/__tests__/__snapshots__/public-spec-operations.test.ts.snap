@@ -4813,6 +4813,26 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "path": "/v1/saved-replies/{id}",
   },
   {
+    "method": "POST",
+    "operationId": "scheduledMessages.cancel",
+    "path": "/v1/scheduled-messages/cancel",
+  },
+  {
+    "method": "POST",
+    "operationId": "scheduledMessages.create",
+    "path": "/v1/scheduled-messages",
+  },
+  {
+    "method": "GET",
+    "operationId": "scheduledMessages.list",
+    "path": "/v1/scheduled-messages",
+  },
+  {
+    "method": "PATCH",
+    "operationId": "scheduledMessages.update",
+    "path": "/v1/scheduled-messages/{id}",
+  },
+  {
     "method": "GET",
     "operationId": "schemas.flowSpec",
     "path": "/v1/schemas/flow-spec",

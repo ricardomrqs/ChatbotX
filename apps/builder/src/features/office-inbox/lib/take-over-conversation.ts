@@ -4,9 +4,25 @@ import {
   conversationAssigneeId,
   conversationService,
 } from "@chatbotx.io/business"
+import { z } from "zod"
 import { isConversationActive } from "@/features/conversations/utils/bot-state"
 import { logger } from "@/lib/log"
 import { MEMBER_RESPONDS_BOT_PAUSE } from "./responder"
+
+/** Builder-only fields of a send from the office Inbox; the action strips them. */
+export const officeSendMarker = z.object({
+  /** Leaves the conversation with who has it. */
+  isOneOffReply: z.literal(true).optional(),
+  /** Starts the text with the sender's name. */
+  isSigned: z.literal(true).optional(),
+})
+
+/** The text with its sender's name on top, in WhatsApp's bold. */
+export const signedText = (text: string, name: string): string => {
+  // A `*` in the name would end the bold early.
+  const signer = name.replaceAll("*", "").trim()
+  return signer && text.trim() ? `*${signer}:*\n${text}` : text
+}
 
 type AnsweredConversation = Parameters<typeof conversationAssigneeId>[0] &
   Parameters<typeof isConversationActive>[0] & { id: string; contactId: string }

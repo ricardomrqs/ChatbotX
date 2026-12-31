@@ -26,6 +26,8 @@ import { CreateContactDialog } from "../contacts/create-contact-dialog"
 import { OfficeConversationItem } from "../office-inbox/office-conversation-item"
 import { useOfficeInbox } from "../office-inbox/office-inbox-provider"
 import { OfficeListHeader } from "../office-inbox/office-list-header"
+import { SelectionBar } from "../office-inbox/selection-bar"
+import { useSelectionStore } from "../office-inbox/selection-store"
 import { useContactAssigneeOptions } from "../users/provider/user-hook"
 import { ConversationFilterToolbar } from "./components/filters/conversation-filter-toolbar"
 import { HandledByFilter } from "./components/filters/handled-by-filter"
@@ -217,8 +219,11 @@ export default function ConversationList({
   // The store swaps filters, rows and cursor in one update and aborts what was
   // in flight, so a scroll in between never pairs the old cursor with the new
   // filters. The open conversation stays open.
+  const stopSelecting = useSelectionStore((state) => state.stop)
   const reloadWith = (next: typeof requestedFilters) => {
     setFilters(next)
+    // What was chosen may no longer be in the list.
+    stopSelecting()
     loadFirstPage()
   }
 
@@ -391,28 +396,34 @@ export default function ConversationList({
     <Form {...form}>
       <form className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
         {isOffice ? (
-          <OfficeListHeader
-            actions={
-              <>
-                {createContact}
-                {funnel}
-              </>
-            }
-            filters={urlFilters}
-            hasOtherFilters={hasAdvancedFilters}
-            moreFilters={
-              <div className="flex items-start gap-1">
-                <HandledByFilter
-                  filters={urlFilters}
-                  onChange={setUrlFilters}
-                />
-                <div className="min-w-0 flex-1">{toolbar}</div>
-              </div>
-            }
-            onChange={setUrlFilters}
-            onClearAll={clearAllFilters}
-            search={searchBox}
-          />
+          <>
+            <OfficeListHeader
+              actions={
+                <>
+                  {createContact}
+                  {funnel}
+                </>
+              }
+              filters={urlFilters}
+              hasOtherFilters={hasAdvancedFilters}
+              moreFilters={
+                <div className="flex items-start gap-1">
+                  <HandledByFilter
+                    filters={urlFilters}
+                    onChange={setUrlFilters}
+                  />
+                  <div className="min-w-0 flex-1">{toolbar}</div>
+                </div>
+              }
+              onChange={setUrlFilters}
+              onClearAll={clearAllFilters}
+              search={searchBox}
+            />
+            <SelectionBar
+              listed={conversations}
+              onChanged={() => reloadWith(requestedFilters)}
+            />
+          </>
         ) : (
           <>
             <div className="mb-2 flex shrink-0 items-center gap-1">

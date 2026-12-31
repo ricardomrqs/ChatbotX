@@ -57,9 +57,11 @@ import { MediaLibraryTrigger } from "@/features/media-library/components/media-l
 import type { ListFilesResponse } from "@/features/media-library/schema"
 import { ManualCapiSignalPopover } from "@/features/meta-conversions/components/manual-capi-signal-popover"
 import { useOfficeInbox } from "@/features/office-inbox/office-inbox-provider"
+import { SignatureButton } from "@/features/office-inbox/signature-button"
 import { QuickRepliesPopover } from "@/features/saved-replies/quick-replies-popover"
 import type { SavedReplyResource } from "@/features/saved-replies/schema/resource"
 import type { TextRange } from "@/features/saved-replies/slash-menu"
+import { ScheduleButton } from "@/features/scheduled-messages/components/schedule-button"
 import { ComposerTargetLanguage } from "@/features/translation/components/composer-target-language"
 import { ComposerTranslationPreview } from "@/features/translation/components/composer-translation-preview"
 import { useConversationTranslation } from "@/features/translation/hooks/use-conversation-translation"
@@ -1211,6 +1213,17 @@ const MessageComposer = ({ conversationId }: { conversationId: string }) => {
                   onSelectSavedReply={applySavedReply}
                   setContent={setContent}
                   sourceId={conversation?.sourceId}
+                />
+              )}
+              {isOffice && !replyToMessage && <SignatureButton />}
+              {isOffice && conversation && !hasFiles && !replyToMessage && (
+                <ScheduleButton
+                  conversationId={conversation.id}
+                  getText={() => form.getValues("text") ?? ""}
+                  key={conversation.id}
+                  onScheduled={() => setContent("")}
+                  windowEndsAt={messagingWindow?.changesAt ?? null}
+                  workspaceId={conversation.workspaceId}
                 />
               )}
               {!isInstagramPostComment && (

@@ -7,6 +7,7 @@ import { useChatStore } from "@/features/chat/store/chat-store-provider"
 import type { ListConversationItemResource } from "@/features/conversations/schema/resource"
 import { authClient } from "@/lib/auth/auth-client"
 import { responderOf } from "./lib/responder"
+import { useOneOffReplyStore } from "./one-off-reply-store"
 import { ResponderIcon } from "./responder-label"
 import { useMemberNames } from "./use-member-names"
 import { useResponder } from "./use-responder"
@@ -25,6 +26,10 @@ function Bar({ conversation }: { conversation: ListConversationItemResource }) {
   const responder = responderOf(conversation, useMemberNames())
   const { chooseMember, chooseRobot, isChanging } = useResponder(conversation)
   const me = session?.user.id
+  const isOneOff = useOneOffReplyStore((state) =>
+    state.conversationIds.includes(conversation.id),
+  )
+  const toggleOneOff = useOneOffReplyStore((state) => state.toggle)
   if (!me || (responder.kind === "member" && responder.userId === me)) {
     return null
   }
@@ -40,7 +45,7 @@ function Bar({ conversation }: { conversation: ListConversationItemResource }) {
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-2 border-t bg-accent px-4 py-2 text-accent-foreground text-sm">
       <ResponderIcon className="size-4 shrink-0" responder={responder} />
-      <p className="min-w-40 flex-1">{message}</p>
+      <p className="min-w-40 flex-1">{isOneOff ? t("oneOffOn") : message}</p>
       {responder.kind !== "robot" && (
         <Button
           disabled={isChanging}
@@ -52,6 +57,15 @@ function Bar({ conversation }: { conversation: ListConversationItemResource }) {
           {t("backToRobot")}
         </Button>
       )}
+      <Button
+        aria-pressed={isOneOff}
+        onClick={() => toggleOneOff(conversation.id)}
+        size="sm"
+        type="button"
+        variant={isOneOff ? "secondary" : "ghost"}
+      >
+        {t("oneOff")}
+      </Button>
       <Button
         disabled={isChanging}
         onClick={() => chooseMember(me)}

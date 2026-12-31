@@ -133,6 +133,18 @@ function Liga-Docker {
   }
 }
 
+# A versão nova pode mudar o banco; esta cópia permite voltar à anterior.
+function Guarda-Antes-De-Trocar {
+  Passo 'Guardando uma cópia das conversas antes de trocar a versão'
+  Push-Location $Destino
+  try {
+    $ligou = Roda 'docker' @('compose', 'up', '-d', '--no-recreate', '--wait', '--wait-timeout', '180', 'banco') -Quieto
+    if (($ligou -ne 0) -or ((Roda 'docker' @('compose', 'run', '--rm', '--no-deps', '-T', 'copia', 'antes')) -ne 0)) {
+      throw 'Não consegui guardar a cópia, então não troquei a versão: nada mudou. Me mande uma foto desta janela no chat.'
+    }
+  } finally { Pop-Location }
+}
+
 function Copia-Programa {
   $programa = Join-Path $Origem 'programa'
   $certo = (Get-Content (Join-Path $programa 'app.sha256') -Raw).Trim()
@@ -142,6 +154,7 @@ function Copia-Programa {
     Grava (Join-Path $Destino $f) ([IO.File]::ReadAllText((Join-Path $programa $f), $Utf8))
   }
   if ((Test-Path $marca) -and ((Get-Content $marca -Raw).Trim() -eq $certo) -and (Test-Path (Join-Path $Destino 'app.tar.gz'))) { return }
+  if (Test-Path (Join-Path $Destino 'conta.json')) { Guarda-Antes-De-Trocar }
   Passo 'Copiando o programa'
   $novo = Join-Path $Destino 'app.novo'
   $s = [IO.File]::Create($novo)

@@ -427,6 +427,17 @@ chatbotx contacts coupons list <identifier>          # List coupons issued to co
 
 ---
 
+### `scheduled-messages`
+
+```bash
+chatbotx scheduled-messages list                     # [--status pending,failed --conversationId --page --perPage]
+chatbotx scheduled-messages create --conversationId <id> --text <text> --sendAt <ISO 8601>  # [--cancelOnReply] messages a real customer
+chatbotx scheduled-messages update <id>              # [--text --sendAt --cancelOnReply] a failed one goes back to waiting
+chatbotx scheduled-messages cancel --ids <id>        # repeat --ids; only the ones still waiting are cancelled
+```
+
+---
+
 ### `conversations`
 
 ```bash
@@ -459,6 +470,7 @@ chatbotx conversations list                          # [--botCategory --assigned
                                                      # --contactFilter is the JSON of the criteria object; invalid JSON is rejected (422)
                                                      # --status and --sort are deprecated: accepted and ignored
                                                      # --view compact drops ad attribution and thread-control metadata from contactInboxes (default full)
+chatbotx conversations overview                      # [--days] open conversations by who answers, new contacts and their tags in the period (default 30 days)
 chatbotx conversations get <id>
 chatbotx conversations participants list <id>   # [--perPage --cursor] members who replied, newest first (see docs/inbox-participants.md)
 chatbotx conversations website-sources --referenceType webPage|webParam   # [--search --perPage --cursor] pages (`https://host/path`) or campaign parameters (`utm_source=value`) visitors came through, oldest recorded first; --search is an anchored prefix of the stored value (the scheme is optional, the case of the scheme and host does not matter, the path is matched exactly, a parameter name is case-insensitive, a Unicode host matches once complete); the values feed `conversations list --websiteUrls / --websiteParams` (see docs/inbox-filters.md)
