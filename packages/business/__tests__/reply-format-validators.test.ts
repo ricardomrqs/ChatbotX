@@ -31,6 +31,22 @@ describe("replyFormatValidators", () => {
     }
   })
 
+  test("a transcribed voice message answers a text question", () => {
+    const audio = {
+      text: "Maria Souza",
+      attachments: [{ fileType: "audio" as const, originPath: "a.ogg" }],
+    }
+    expect(
+      validateReplyInput(
+        ReplyFormat.text,
+        makeMessage({ ...audio, contentAttributes: { transcription: true } }),
+      ),
+    ).toEqual(accepted("Maria Souza"))
+    expect(validateReplyInput(ReplyFormat.text, makeMessage(audio)).ok).toBe(
+      false,
+    )
+  })
+
   test("accepts and rejects number text", () => {
     expect(
       validateReplyInput(ReplyFormat.number, makeMessage({ text: "42.5" })),

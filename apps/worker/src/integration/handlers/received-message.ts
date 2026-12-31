@@ -233,6 +233,10 @@ import {
   withholdTiktokComment,
 } from "./tiktok-comment-identity"
 import { startTiktokWelcomeFlow } from "./tiktok-welcome-flow"
+import {
+  isTranscribedMessage,
+  transcribeIncomingAudio,
+} from "./transcribe-incoming-audio"
 
 type ContactInboxTracking = ContactInboxTrackingData
 
@@ -648,17 +652,19 @@ export const receiveMessage = async (
   // A cart or product question is named before the message is saved, so the
   // stored message already carries it. Never blocks the save: see
   // `enrichInboundCommerce`.
-  const incomingMessage = await enrichInboundCommerce({
-    commerce: parsedMessage.commerce,
-    message: markStandbyDelivery(
-      tapButtonLabel && directedIncomingMessage
-        ? { ...directedIncomingMessage, text: tapButtonLabel }
-        : directedIncomingMessage,
-      isStandbyDelivery,
-    ),
-    workspaceId: inbox.workspaceId,
-    channel: inbox.channel,
-  })
+  const incomingMessage = await transcribeIncomingAudio(
+    await enrichInboundCommerce({
+      commerce: parsedMessage.commerce,
+      message: markStandbyDelivery(
+        tapButtonLabel && directedIncomingMessage
+          ? { ...directedIncomingMessage, text: tapButtonLabel }
+          : directedIncomingMessage,
+        isStandbyDelivery,
+      ),
+      workspaceId: inbox.workspaceId,
+      channel: inbox.channel,
+    }),
+  )
   const systemFieldUpdates = getReceivedMessageSystemFieldUpdates({
     buttonTitle: parsedMessage.buttonTitle || tapButtonLabel,
     message: incomingMessage,
@@ -673,7 +679,12 @@ export const receiveMessage = async (
   // feeds the libphonenumber extractor (would otherwise false-positive on
   // long order/ticket IDs in templated outbound messages).
   let contactInfoCaptureTypes: ContactInfoCaptureInfoType[] = []
-  if (incomingMessage?.text && incomingMessage.messageType !== "outgoing") {
+  // A transcription can mishear a digit, so it never overwrites them either.
+  if (
+    incomingMessage?.text &&
+    incomingMessage.messageType !== "outgoing" &&
+    !isTranscribedMessage(incomingMessage)
+  ) {
     try {
       const extracted = await updateContactFromMessage({
         contactId: contactInbox.contactId,
