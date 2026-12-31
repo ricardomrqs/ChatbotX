@@ -320,14 +320,7 @@ function criarFluxo() {
         liga(k, followUp.id, depois)
       }
       if (comLembrete && ultima) {
-        this.acao(
-          depois,
-          "Parou de responder",
-          x + 180,
-          y - 240,
-          [this.etiqueta("Parou de responder")],
-          silencio,
-        )
+        this.parou(depois, x, y, silencio)
       }
       node(k, "sendMessage", name, x, y, {
         beforeStep: canal(),
@@ -339,7 +332,8 @@ function criarFluxo() {
         },
       })
       if (comLembrete && !ultima) {
-        const insiste = `${chamada}\n\n${text}`
+        // Só a pergunta: o aviso e o texto de boas-vindas já foram.
+        const insiste = `${chamada}\n\n${text.split("\n\n").at(-1)}`
         const lembrete = `${name} (lembrete)`
         this.menu(
           depois,
@@ -354,6 +348,8 @@ function criarFluxo() {
         )
       }
     },
+    // Sem resposta, repete a pergunta com o lembrete e depois etiqueta "Parou de responder" e
+    // vai para `desiste` (null: termina ali). Sem `desiste`, só pula para a próxima em 12 horas.
     pergunta(
       k,
       name,
@@ -363,8 +359,14 @@ function criarFluxo() {
       nomeCampo,
       retryMessage,
       proximo,
+      desiste,
       replyFormat = "RF02",
+      ultima = false,
     ) {
+      const comLembrete = desiste !== undefined
+      const { avisaEm, desisteEm, texto: chamada } = e.lembrete
+      const depois = ultima ? `parou ${k}` : `${k} de novo`
+      const espera = ultima ? desisteEm : avisaEm
       const ok = { id: novoId(), stateType: "success" }
       const pula = { id: novoId(), stateType: "skip" }
       node(k, "sendMessage", name, x, y, {
@@ -379,7 +381,7 @@ function criarFluxo() {
             showHint: false,
             autoSkip: true,
             autoSkipTimeUnit: "hours",
-            autoSkipTimeValue: 12,
+            autoSkipTimeValue: comLembrete ? espera : 12,
             autoSkipFailAttempts: 3,
             states: [ok, pula],
           }),
@@ -387,7 +389,28 @@ function criarFluxo() {
         quickReplies: [],
       })
       liga(k, ok.id, proximo)
-      liga(k, pula.id, proximo)
+      liga(k, pula.id, comLembrete ? depois : proximo)
+      if (comLembrete && ultima) {
+        this.parou(depois, x, y, desiste)
+      } else if (comLembrete) {
+        this.pergunta(
+          depois,
+          `${name} (lembrete)`,
+          x,
+          y - 160,
+          `${chamada}\n\n${message}`,
+          nomeCampo,
+          retryMessage,
+          proximo,
+          desiste,
+          replyFormat,
+          true,
+        )
+      }
+    },
+    parou(k, x, y, para) {
+      const marca = this.etiqueta("Parou de responder")
+      this.acao(k, "Parou de responder", x + 180, y - 240, [marca], para)
     },
     acao(k, name, x, y, steps, proximo) {
       node(k, "performAction", name, x, y, { steps })
@@ -570,6 +593,7 @@ async function fluxoDeAcidente(f) {
     "Nome completo",
     "Pode escrever o seu nome, por favor?",
     "comeco",
+    null,
   )
   t.acao(
     "comeco",
@@ -613,7 +637,17 @@ async function fluxoDeAcidente(f) {
       t.menu(chave(q), q.campo, x, 0, q.texto, opcoes, "ficha")
     } else {
       const repete = `Não entendi. ${q.texto}`
-      t.pergunta(chave(q), q.campo, x, 0, q.texto, q.campo, repete, proximo)
+      t.pergunta(
+        chave(q),
+        q.campo,
+        x,
+        0,
+        q.texto,
+        q.campo,
+        repete,
+        proximo,
+        "ficha",
+      )
     }
   }
   const x = 360 * (f.perguntas.length + 2)
@@ -751,6 +785,7 @@ function casoNovo(t) {
     "Nome completo",
     "Pode escrever o seu nome, por favor?",
     "area",
+    null,
   )
   t.menu(
     "area",
@@ -804,6 +839,7 @@ function casoNovo(t) {
     "Resumo do caso",
     "Pode escrever em uma mensagem o que aconteceu?",
     "forma",
+    "ficha",
   )
   t.menu(
     "forma",
@@ -884,6 +920,7 @@ function casoDeCliente(t) {
     "Nome completo",
     "Pode escrever o seu nome, por favor?",
     "pedido",
+    null,
   )
   t.menu(
     "pedido",
@@ -915,6 +952,7 @@ function casoDeCliente(t) {
     "Escreva sua dúvida e, se souber, o número do processo.",
     "Resumo do caso",
     "Pode escrever sua dúvida em uma mensagem?",
+    "anota",
     "anota",
   )
   t.mensagem(
@@ -1098,11 +1136,13 @@ for (const [i, [nome, texto]] of QUALIFICACAO.entries()) {
   const proximo = QUALIFICACAO[i + 1]?.[0] ?? "confere"
   if (nome === "Estado civil") {
     const opcoes = ESTADOS_CIVIS.map((v) => [v, proximo, [d.guarda(nome, v)]])
-    d.menu(nome, nome, x, 0, texto, opcoes, proximo)
+    d.menu(nome, nome, x, 0, texto, opcoes, proximo, "registra")
   } else {
-    const formato = nome === "E-mail" ? "RF03" : "RF02"
+    // No e-mail, três respostas que não servem também pulam: aí não é silêncio.
+    const [formato, desiste] =
+      nome === "E-mail" ? ["RF03"] : ["RF02", "registra"]
     const repete = `Não entendi. ${texto}`
-    d.pergunta(nome, nome, x, 0, texto, nome, repete, proximo, formato)
+    d.pergunta(nome, nome, x, 0, texto, nome, repete, proximo, desiste, formato)
   }
 }
 d.menu(

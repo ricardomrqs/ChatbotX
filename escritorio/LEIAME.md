@@ -23,7 +23,7 @@ A pasta "Robô do WhatsApp" que sai dali vai para o computador do escritório. "
 - **Pessoas:** "Adicionar pessoa ao robô" cria o acesso de mais alguém da equipe, neste mesmo computador.
 - **Áudios:** viram texto no próprio computador (`imagem/ouvir.mjs`), com o modelo Parakeet TDT 0.6b v3, da NVIDIA (CC BY 4.0). O pacote baixa cerca de 2 GB na instalação, e tudo ligado ocupou 2,9 GB de memória no teste.
 - **WhatsApp:** ainda não está ligado. A ponte com a Dualhook está pronta (`imagem/ponte.mjs`), testada só com uma parceira simulada. No dia, crie `parceira.env` ao lado do `robo.env` (`PARCEIRA_WABA`, `PARCEIRA_TELEFONE`, `PARCEIRA_SEGREDO`, `PARCEIRA_VERIFICACAO`, `PARCEIRA_ASSINATURA`), suba de novo e rode `node node_modules/.pnpm/ligar.mjs` no contêiner `robo`, com `{email, chave, nome, numero}` na entrada. Ele liga o número e pede à Meta a aprovação dos avisos de `escritorio.json`. Falta o endereço público que leva à porta 9300 do contêiner.
-- Uma cópia de segurança por dia da semana fica em `%LOCALAPPDATA%\RoboWhatsApp\copias`, no mesmo disco. Leve também para outro lugar.
+- Uma cópia de segurança por dia da semana fica em `%LOCALAPPDATA%\RoboWhatsApp\copias`, no mesmo disco. Leve também para outro lugar. Ao trocar de versão, o instalador guarda antes uma cópia do banco em `copias\antes-da-troca`.
 - Testado em Linux, com PowerShell 7, incluindo reiniciar a máquina. A parte que instala o Docker Desktop e os atalhos só roda em Windows e não foi testada.
 
 As seções seguintes são para um servidor.
@@ -118,7 +118,7 @@ São dois fluxos, com as perguntas em `escritorio.json` (`acidentes`). A pessoa 
 - O robô só coleta: não diz se há direito.
 - O cartão vai para "Novos casos" com as linhas "Tipo de caso" e "Data do acidente"; as outras respostas ficam no relato. `-` quer dizer não perguntado ou sem resposta.
 - "Avaliar também" aponta quem pode ter o outro caso, sem repetir as perguntas.
-- Quem para de responder recebe um lembrete em 2 horas (`lembrete.avisaEm`). Se continuar em silêncio por mais 10 (`desisteEm`), ganha a etiqueta "Parou de responder" e entra no quadro com o que já respondeu. Nos fluxos de acidente, vai com "Respondeu tudo: Não". Vale para as perguntas de tocar; as de escrever seguem sozinhas depois de 12 horas.
+- Quem para de responder recebe um lembrete em 2 horas (`lembrete.avisaEm`). Se continuar em silêncio por mais 10 (`desisteEm`), ganha a etiqueta "Parou de responder" e entra no quadro com o que já respondeu. Nos fluxos de acidente, vai com "Respondeu tudo: Não". Quem para antes de dizer o nome só ganha a etiqueta. A pergunta do e-mail não tem lembrete: ela segue sozinha depois de 12 horas.
 
 ## Cópia de segurança
 

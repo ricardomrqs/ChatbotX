@@ -5,10 +5,12 @@ umask 077
 # "antes": uma cópia do banco, feita pelo instalador antes de trocar a versão.
 if [ "$1" = antes ]; then
   mkdir -p /copias/antes-da-troca
-  pg_dump -h banco -U chatbotx -d chatbotx -Fc -f /copias/antes-da-troca/banco.novo &&
+  pg_dump -h banco -U chatbotx -d chatbotx -Fc -f /copias/antes-da-troca/banco.novo 2>/tmp/avisos &&
     mv /copias/antes-da-troca/banco.novo /copias/antes-da-troca/banco.dump &&
-    date +%Y-%m-%d >/copias/antes-da-troca/data.txt
-  exit
+    date +%Y-%m-%d >/copias/antes-da-troca/data.txt &&
+    exit 0
+  cat /tmp/avisos >&2
+  exit 1
 fi
 while :; do
   HOJE=$(date +%Y-%m-%d)

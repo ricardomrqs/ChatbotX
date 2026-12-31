@@ -176,7 +176,9 @@ async function ProgressSection({
   return (
     <section className={CARD}>
       <div className="flex flex-wrap items-center gap-3 border-b px-5 py-3.5">
-        <h2 className="flex-1 font-bold text-lg">{t("progressTitle")}</h2>
+        <h2 className="min-w-60 flex-1 font-bold text-lg">
+          {t("progressTitle")}
+        </h2>
         <nav aria-label={t("period")} className="flex gap-1">
           {PERIODS.map((period) => (
             <Link

@@ -44,8 +44,10 @@ function Bar({ conversation }: { conversation: ListConversationItemResource }) {
 
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-2 border-t bg-accent px-4 py-2 text-accent-foreground text-sm">
-      <ResponderIcon className="size-4 shrink-0" responder={responder} />
-      <p className="min-w-40 flex-1">{isOneOff ? t("oneOffOn") : message}</p>
+      <p className="flex min-w-60 flex-1 items-center gap-2">
+        <ResponderIcon className="size-4 shrink-0" responder={responder} />
+        {isOneOff ? t("oneOffOn") : message}
+      </p>
       {responder.kind !== "robot" && (
         <Button
           disabled={isChanging}
