@@ -85,7 +85,9 @@
     "forma": "Como você prefere ser atendido? O escritório fica em Uberaba/MG, e também atendemos por vídeo.",
     "repete": "Por favor, toque em uma das opções. Se preferir falar com uma pessoa, escreva de novo e eu passo para a equipe.",
     "aberto": "Obrigado! Suas informações já estão com a equipe. A conversa continua por aqui, assim que alguém estiver disponível.",
-    "fechado": "Obrigado! Suas informações ficaram registradas. Atendemos de segunda a sexta, das 9h às 11h e das 13h às 17h, e vamos responder por aqui no próximo horário de atendimento."
+    "fechado": "Obrigado! Suas informações ficaram registradas. Atendemos de segunda a sexta, das 9h às 11h e das 13h às 17h, e vamos responder por aqui no próximo horário de atendimento.",
+    "dadosInicio": "Para preparar os seus documentos, vou pedir alguns dados. São oito perguntas automáticas e rápidas. Usamos as respostas só para a procuração, o contrato e o seu caso: https://www.bessaadvocacia.com.br/privacidade/",
+    "dadosFotos": "Obrigado! Agora envie, por aqui mesmo, fotos legíveis do seu RG ou CNH (frente e verso) e de um comprovante de endereço recente. O advogado confere tudo antes de mandar os documentos para você assinar."
   },
   "respostasProntas": [
     {

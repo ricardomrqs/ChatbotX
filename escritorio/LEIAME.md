@@ -83,6 +83,12 @@ Cada triagem passa a virar uma ficha no CRM. Se ele não responder, a ficha vira
 
 O endereço do CRM precisa ser público e com HTTPS. A chave fica guardada dentro do fluxo, visível para quem pode editar fluxos.
 
+## Dados para procuração e contrato
+
+Quando o escritório aceitar o caso, abra a conversa e inicie o fluxo "Dados para procuração e contrato". O robô pergunta nome, CPF, RG, nacionalidade, estado civil, profissão, endereço e e-mail, pede que a pessoa confira e depois pede as fotos dos documentos. Funciona mesmo com o robô parado naquela conversa.
+
+As respostas viram um cartão no quadro "Dados para documentos", de onde o CRM busca. Elas não vão para o Gemini. O robô não confere se o CPF existe.
+
 ## Cópia de segurança
 
 `./backup.sh` guarda banco, documentos e senhas na pasta `backups`, por 14 dias. Para rodar todo dia às 3h (hora do servidor), use `crontab -e`:
@@ -113,6 +119,7 @@ Os arquivos trocados nas conversas ficam no servidor do escritório, mas o Chatb
 - Fluxos, etiquetas, quadro e palavras-chave, em conversas simuladas pelo webchat, com o ChatbotX rodando do código-fonte.
 - IA da recepção, com um Gemini de mentira: horário, caso novo, cliente, pedir uma pessoa, falha do Gemini, e as respostas da triagem fora dos pedidos enviados.
 - Envio da ficha ao CRM, com o CRM rodando ao lado: caso novo, cliente e CRM fora do ar.
+- Coleta de dados para documentos, com correção, envio de arquivo pelo cliente e envio de um PDF pela API.
 - Banco, arquivos, HTTPS, permissões, backup e restauração do banco, com os contêineres desta pasta.
 
 Ainda não foi testado: os contêineres do ChatbotX (2.4.0 ou feitos deste repositório), o envio de e-mail real, o Gemini real, o WhatsApp de verdade e a pausa pelo celular em uma conversa real (só em testes do código).

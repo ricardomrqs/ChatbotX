@@ -78,6 +78,14 @@ for (const [name, type] of [
   ["Prazo ou audiência", "shortText"],
   ["Resumo do caso", "longText"],
   ["Forma de atendimento", "shortText"],
+  ["CPF", "shortText"],
+  ["RG", "shortText"],
+  ["Nacionalidade", "shortText"],
+  ["Estado civil", "shortText"],
+  ["Profissão", "shortText"],
+  ["Endereço", "longText"],
+  ["E-mail", "shortText"],
+  ["Dados conferidos", "shortText"],
 ]) {
   campo[name] = (await ensure("/custom-fields", "name", name, { type })).id
 }
@@ -127,6 +135,11 @@ const pedidos = await ensure("/pipelines", "name", "Pedidos de clientes", {
 })
 const etapaPedidos = (await api("GET", `/pipelines/${pedidos.id}`)).stages[0].id
 
+const dadosDoc = await ensure("/pipelines", "name", "Dados para documentos", {
+  type: "opportunity",
+})
+const etapaDados = (await api("GET", `/pipelines/${dadosDoc.id}`)).stages[0].id
+
 // ---------- peças dos fluxos ----------
 let seq = BigInt(Date.now()) * 1000n
 const SET = "O01" // operação "definir valor" do ChatbotX
@@ -174,13 +187,17 @@ function criarFluxo() {
         value,
       }),
     // Quem volta a escrever começa sem as respostas da vez anterior.
-    limpa: () =>
-      [
+    limpa: (
+      nomes = [
         "Assunto",
         "Prazo ou audiência",
         "Resumo do caso",
         "Forma de atendimento",
-      ].map((nome) => passo("clearCustomField", { inputFieldId: campo[nome] })),
+      ],
+    ) =>
+      nomes.map((nome) =>
+        passo("clearCustomField", { inputFieldId: campo[nome] }),
+      ),
     // Manda a ficha ao CRM. Se ele não responder, segue por `falhou`.
     crm(k, tipo, campos, sim, falhou) {
       const ok = { id: novoId(), stateType: "success" }
@@ -384,7 +401,11 @@ function encerrar(f, x, y) {
     e.textos.fechado,
     "equipe",
   )
-  f.acao("equipe", "Passar para a equipe", x + 720, y, [
+  passarParaEquipe(f, x + 720, y)
+}
+
+function passarParaEquipe(f, x, y) {
+  f.acao("equipe", "Passar para a equipe", x, y, [
     f.passo("markConversationAsUnread", {}),
     // A IA não lê as respostas da triagem quando o robô voltar.
     f.passo("aiDeleteMessageHistory", { provider: "gemini" }),
@@ -632,6 +653,85 @@ const p = criarFluxo()
 encerrar(p, 0, 200)
 const pessoa = await publicar("Falar com a equipe", p)
 
+// ---------- dados para procuração e contrato ----------
+// Começa pela caixa de entrada (ou pela API, a partir do CRM), quando o escritório aceita o caso.
+const QUALIFICACAO = [
+  ["Nome completo", "Qual é o seu nome completo, como está no documento?"],
+  ["CPF", "Qual é o seu CPF?"],
+  [
+    "RG",
+    "Qual é o número do seu RG e o órgão que emitiu? Exemplo: MG-00.000.000, SSP/MG.",
+  ],
+  ["Nacionalidade", "Qual é a sua nacionalidade?"],
+  ["Estado civil", "Qual é o seu estado civil?"],
+  ["Profissão", "Qual é a sua profissão?"],
+  [
+    "Endereço",
+    "Qual é o seu endereço completo, com número, bairro, cidade, estado e CEP?",
+  ],
+  ["E-mail", "Qual é o seu e-mail?"],
+]
+const ESTADOS_CIVIS = [
+  "Solteiro(a)",
+  "Casado(a)",
+  "União estável",
+  "Divorciado(a)",
+  "Viúvo(a)",
+]
+const linhas = QUALIFICACAO.map(([nome]) => `${nome}: {{${nome}}}`)
+const d = criarFluxo()
+d.acao(
+  "comeco",
+  "Limpar respostas antigas",
+  -360,
+  0,
+  d.limpa([...QUALIFICACAO.map(([nome]) => nome), "Dados conferidos"]),
+  "aviso",
+)
+d.mensagem("aviso", "Aviso", 0, 0, e.textos.dadosInicio, "Nome completo")
+for (const [i, [nome, texto]] of QUALIFICACAO.entries()) {
+  const x = 360 * (i + 1)
+  const proximo = QUALIFICACAO[i + 1]?.[0] ?? "confere"
+  if (nome === "Estado civil") {
+    const opcoes = ESTADOS_CIVIS.map((v) => [v, proximo, [d.guarda(nome, v)]])
+    d.menu(nome, nome, x, 0, texto, opcoes, proximo)
+  } else {
+    const formato = nome === "E-mail" ? "RF03" : "RF02"
+    const repete = `Não entendi. ${texto}`
+    d.pergunta(nome, nome, x, 0, texto, nome, repete, proximo, formato)
+  }
+}
+d.menu(
+  "confere",
+  "Conferir",
+  3240,
+  0,
+  `Confira os seus dados:\n\n${linhas.join("\n")}\n\nEstá tudo certo?`,
+  [
+    ["Está certo", "registra", [d.guarda("Dados conferidos", "Sim")]],
+    ["Corrigir", "Nome completo"],
+  ],
+  "registra",
+)
+d.acao(
+  "registra",
+  "Entregar ao CRM",
+  3600,
+  0,
+  [
+    d.quadro(
+      "{{Nome completo}} - Dados para documentos",
+      ["Conferidos: {{Dados conferidos}}", ...linhas].join("\n"),
+      dadosDoc.id,
+      etapaDados,
+    ),
+  ],
+  "fotos",
+)
+d.mensagem("fotos", "Pedir fotos", 3960, 0, e.textos.dadosFotos, "equipe")
+passarParaEquipe(d, 4320, 0)
+const dados = await publicar("Dados para procuração e contrato", d)
+
 // ---------- quando cada fluxo roda ----------
 const regras = await list("/keywords?type=inbound")
 for (const [flowId, operator, values] of [
@@ -693,7 +793,7 @@ if (gemini) {
 }
 
 console.log(
-  JSON.stringify({ triagem, endereco, pessoa, novo, cliente, agenteId }),
+  JSON.stringify({ triagem, endereco, pessoa, novo, cliente, dados, agenteId }),
 )
 console.log(
   ligada
