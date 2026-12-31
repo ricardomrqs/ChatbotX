@@ -72,7 +72,16 @@ services:
     build: .
     init: true
     restart: unless-stopped
-    env_file: robo.env
+    env_file:
+      - robo.env
+      - path: parceira.env # só existe depois de ligar o número
+        required: false
+    environment:
+      OFFICE_INBOX: "1"
+      CRM_PUBLIC_URL: http://localhost:3400
+      AUDIO_TRANSCRIPTION_URL: http://127.0.0.1:9400
+      OUVIR_MODELO: /modelo
+      OUVIR_FFMPEG: ffmpeg
     depends_on:
       banco: { condition: service_healthy }
       fila: { condition: service_healthy }

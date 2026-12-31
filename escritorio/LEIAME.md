@@ -9,7 +9,7 @@ Configuração do ChatbotX para a Bessa Advocacia.
 
 ## No computador do escritório (Windows)
 
-O robô roda em um PC com Windows, 8 GB de memória ou mais, e só responde com ele ligado. O pacote já leva o ChatbotX deste repositório, com a pausa e o limite de histórico, sem depender das imagens 2.4.0.
+O robô roda em um PC com Windows, 16 GB de memória, e só responde com ele ligado. O pacote já leva o ChatbotX deste repositório, com a pausa e o limite de histórico, sem depender das imagens 2.4.0.
 
 Para montar o pacote, em um Linux x64 com Node 24 e `pnpm install` feito:
 
@@ -20,7 +20,9 @@ escritorio/windows/empacotar.sh /caminho/de/uma/pasta/nova
 A pasta "Robô do WhatsApp" que sai dali vai para o computador do escritório. "Instalar robô" instala o Docker Desktop, se faltar, cria as senhas, a conta e o espaço de trabalho, roda `montar.mjs`, cria um chat de teste e entrega a ligação ao CRM, se a pasta dele estiver ao lado. Pode ser rodado de novo para atualizar.
 
 - Tudo atende só em `127.0.0.1`: site na porta 3123, arquivos na 9100.
-- O WhatsApp ainda não está ligado: falta a empresa parceira e um caminho para as mensagens chegarem ao computador.
+- **Pessoas:** "Adicionar pessoa ao robô" cria o acesso de mais alguém da equipe, neste mesmo computador.
+- **Áudios:** viram texto no próprio computador (`imagem/ouvir.mjs`), com o modelo Parakeet TDT 0.6b v3, da NVIDIA (CC BY 4.0). O pacote baixa cerca de 2 GB na instalação, e tudo ligado ocupou 2,9 GB de memória no teste.
+- **WhatsApp:** ainda não está ligado. A ponte com a Dualhook está pronta (`imagem/ponte.mjs`), testada só com uma parceira simulada. No dia, crie `parceira.env` ao lado do `robo.env` (`PARCEIRA_WABA`, `PARCEIRA_TELEFONE`, `PARCEIRA_SEGREDO`, `PARCEIRA_VERIFICACAO`, `PARCEIRA_ASSINATURA`), suba de novo e rode `node node_modules/.pnpm/ligar.mjs` no contêiner `robo`, com `{email, chave, nome, numero}` na entrada. Ele liga o número e pede à Meta a aprovação dos avisos de `escritorio.json`. Falta o endereço público que leva à porta 9300 do contêiner.
 - Uma cópia de segurança por dia da semana fica em `%LOCALAPPDATA%\RoboWhatsApp\copias`, no mesmo disco. Leve também para outro lugar.
 - Testado em Linux, com PowerShell 7, incluindo reiniciar a máquina. A parte que instala o Docker Desktop e os atalhos só roda em Windows e não foi testada.
 

@@ -39,6 +39,7 @@ junta() { # entrada, saída e os módulos que ficam de fora
 junta "$RAIZ/apps/realtime/src/main.ts" "$APP/apps/realtime/realtime.mjs" uWebSockets.js
 # Nesta pasta, ele encontra os módulos nativos (sharp e canvas) que já vêm com o site.
 junta "$W/imagem/preparar.ts" "$APP/node_modules/.pnpm/preparar.mjs" sharp @napi-rs/canvas pg-native
+junta "$W/imagem/ligar.ts" "$APP/node_modules/.pnpm/ligar.mjs" sharp @napi-rs/canvas pg-native
 cp -rL apps/realtime/node_modules/uWebSockets.js "$APP/apps/realtime/node_modules/"
 
 cp packages/database/scripts/run-migrations.mjs "$APP/migrate-runner/scripts/"
@@ -46,7 +47,10 @@ cp -a packages/database/drizzle "$APP/migrate-runner/drizzle"
 bash packages/database/scripts/create-runner-package.sh migrate packages/database >"$APP/migrate-runner/package.json"
 npm install --prefix "$APP/migrate-runner" --omit=dev --ignore-scripts --no-audit --no-fund --silent
 cp escritorio/montar.mjs escritorio/escritorio.json "$APP/escritorio/"
-cp "$W/imagem/iniciar.mjs" "$APP/"
+cp "$W/imagem/"{iniciar,ponte}.mjs "$APP/"
+mkdir "$APP/ouvir"
+cp "$W/imagem/ouvir.mjs" "$APP/ouvir/"
+npm install --prefix "$APP/ouvir" --omit=dev --ignore-scripts --no-audit --no-fund --silent sherpa-onnx-node@2.0.4
 
 # Ficam de fora: senhas de desenvolvimento, mapas, e os binários de outros sistemas.
 tar -C "$APP" --sort=name --owner=0 --group=0 \

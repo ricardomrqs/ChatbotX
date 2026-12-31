@@ -1,6 +1,19 @@
 export const DEFAULT_API_VERSION = "v23.0"
 
-export const API_URL = "https://graph.facebook.com"
+const META_GRAPH_URL = "https://graph.facebook.com"
+
+/**
+ * Where Graph calls go. `WHATSAPP_GRAPH_URL` points them at a server that
+ * speaks the same API (a Meta partner's, for a number kept on the phone app).
+ * Unset, and always in the browser, it is Meta itself.
+ */
+export const API_URL = process.env.WHATSAPP_GRAPH_URL || META_GRAPH_URL
+
+/** `whatsapp-api-js` has Meta's host built in; this moves its calls to `API_URL`. */
+export const toGraphUrl = (url: string): string =>
+  url.startsWith(`${META_GRAPH_URL}/`)
+    ? `${API_URL}${url.slice(META_GRAPH_URL.length)}`
+    : url
 
 export const BUSINESS_URL = "https://business.facebook.com"
 

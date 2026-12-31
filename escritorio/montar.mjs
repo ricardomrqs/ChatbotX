@@ -482,6 +482,15 @@ function casoNovo(t) {
     ],
     "ficha",
   )
+  // Quem responde por áudio passa por transcrição, que pode errar um nome.
+  t.mensagem(
+    "confere",
+    "Conferir os dados",
+    2520,
+    200,
+    e.textos.confere,
+    "horas",
+  )
   const nota = t.passo("addContactNotes", { content: resumo })
   const cartao = t.quadro(
     "{{Nome completo}} - {{Assunto}}",
@@ -490,7 +499,7 @@ function casoNovo(t) {
     primeiraEtapa,
   )
   if (!CRM_URL) {
-    t.acao("ficha", "Registrar o caso", 2160, 200, [nota, cartao], "horas")
+    t.acao("ficha", "Registrar o caso", 2160, 200, [nota, cartao], "confere")
     return
   }
   const campos = {
@@ -501,9 +510,9 @@ function casoNovo(t) {
   }
   t.acao("ficha", "Enviar o caso ao CRM", 2160, 200, [
     nota,
-    t.crm("ficha", "novo", campos, "horas", "cartao"),
+    t.crm("ficha", "novo", campos, "confere", "cartao"),
   ])
-  t.acao("cartao", "CRM não respondeu", 2160, 20, [cartao], "horas")
+  t.acao("cartao", "CRM não respondeu", 2160, 20, [cartao], "confere")
 }
 
 function casoDeCliente(t) {

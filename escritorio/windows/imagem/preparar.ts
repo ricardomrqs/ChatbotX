@@ -1,24 +1,72 @@
 // Primeira configuração: cria a conta do dono, o espaço de trabalho e a chave da API.
 // Recebe {email, senha, nome} pela entrada e responde {espaco, token} em uma linha.
+// Com {dono}, cria só o acesso de mais uma pessoa da equipe daquele dono.
 // Pode rodar de novo: o que já existe é mantido, e uma senha nova substitui a anterior.
 import { readFileSync } from "node:fs"
 import {
   workspaceApiTokenService,
+  workspaceMemberService,
   workspaceService,
 } from "@chatbotx.io/business"
 import { platformAdminService } from "@chatbotx.io/business/platform-admin"
 import { generateWorkspaceToken } from "@chatbotx.io/business/workspace-api-token/credentials"
+import { FULL_WORKSPACE_MEMBER_PERMISSIONS } from "@chatbotx.io/business/workspace-member/permissions"
 import { and, db, eq } from "@chatbotx.io/database/client"
+import { workspaceMemberRoles } from "@chatbotx.io/database/partials"
 import { accountModel, userModel } from "@chatbotx.io/database/schema"
 import { hashPassword } from "better-auth/crypto"
 
 const NOME_DA_CHAVE = "Escritório"
+// As mesmas preferências de quem entra por convite.
+const DEFAULT_MEMBER_NOTIFICATION_TYPES = {
+  notifyAdmin: true,
+  newMessageToHuman: true,
+  newOrder: true,
+  postFailed: true,
+  postNeedsReview: true,
+  publishConnection: true,
+}
+const DEFAULT_MEMBER_NOTIFICATION_CHANNELS = {
+  messenger: true,
+  email: true,
+  telegram: true,
+  browser: true,
+}
+
+/** Cria o acesso de mais uma pessoa da equipe, no espaço do dono. */
+async function adicionarPessoa(dono: string, userId: string) {
+  const chefe = await db.query.userModel.findFirst({ where: { email: dono } })
+  const espaco =
+    chefe &&
+    (await db.query.workspaceModel.findFirst({ where: { ownerId: chefe.id } }))
+  if (!espaco) {
+    throw new Error("O robô ainda não foi preparado.")
+  }
+  const membro = await db.query.workspaceMemberModel.findFirst({
+    where: { userId, workspaceId: espaco.id },
+  })
+  if (!membro) {
+    await workspaceMemberService.create({
+      data: {
+        userId,
+        workspaceId: espaco.id,
+        role: workspaceMemberRoles.enum.agent,
+        // A edição livre do ChatbotX dá a todos as mesmas permissões.
+        permissions: FULL_WORKSPACE_MEMBER_PERMISSIONS,
+        notificationTypes: DEFAULT_MEMBER_NOTIFICATION_TYPES,
+        notificationChannels: DEFAULT_MEMBER_NOTIFICATION_CHANNELS,
+      },
+    })
+  }
+  return { espaco: espaco.id }
+}
 
 async function preparar() {
-  const { email, senha, nome } = JSON.parse(readFileSync(0, "utf8")) as {
+  const { email, senha, nome, dono } = JSON.parse(readFileSync(0, "utf8")) as {
     email: string
     senha?: string
     nome: string
+    dono?: string
   }
   let user = await db.query.userModel.findFirst({ where: { email } })
   if (!user) {
@@ -48,6 +96,9 @@ async function preparar() {
   }
   if (process.env.SO_SENHA) {
     return { senha: "trocada" }
+  }
+  if (dono) {
+    return await adicionarPessoa(dono, user.id)
   }
   await platformAdminService.provisionBootstrapAdmin({ email })
 

@@ -10,6 +10,13 @@ Depois de instalado:
 - O robô liga junto com o Windows. Só responde com o computador ligado.
 - A ligação com o CRM é feita sozinha, se a pasta do CRM estiver ao lado desta.
 
+Mais alguém vai responder os clientes? Dê dois cliques em "Adicionar pessoa ao
+robô". Cada pessoa entra com o próprio e-mail e senha, e o nome dela aparece nas
+mensagens que mandar, só para a equipe. Por enquanto, só neste computador.
+
+Os áudios viram texto aqui mesmo, no seu computador. Nada é enviado para fora.
+O reconhecimento usa o modelo Parakeet TDT 0.6b v3, da NVIDIA (licença CC BY 4.0).
+
 O seu número do WhatsApp ainda NÃO está ligado. Isso depende da empresa parceira.
 
 Esqueceu a senha? Dê dois cliques em "Trocar senha do robô".

@@ -27,6 +27,34 @@ if (migracao.status !== 0) {
   process.exit(1)
 }
 
+// Ajudantes: se um deles cair, volta sozinho, sem derrubar o robô.
+const VOLTA_DO_AJUDANTE_MS = 5000
+function ligaAjudante(arquivo) {
+  let processo
+  let parado = false
+  const liga = () => {
+    processo = spawn(process.execPath, [arquivo], { stdio: "inherit" })
+    processo.on("exit", () => {
+      if (!parado) {
+        setTimeout(liga, VOLTA_DO_AJUDANTE_MS)
+      }
+    })
+  }
+  liga()
+  return {
+    kill(sinal) {
+      parado = true
+      processo.kill(sinal)
+    },
+  }
+}
+
+// Com o número ligado pela parceira, o robô fala com a ponte, e não direto com a Meta.
+const TEM_PARCEIRA = Boolean(process.env.PARCEIRA_TELEFONE)
+if (TEM_PARCEIRA) {
+  process.env.WHATSAPP_GRAPH_URL = "http://127.0.0.1:9200"
+}
+
 const partes = [
   ["apps/builder/server.js", { HOSTNAME: "0.0.0.0", PORT: "3123" }],
   ["apps/realtime/realtime.mjs", { REALTIME_HOST: "0.0.0.0" }],
@@ -40,6 +68,10 @@ const partes = [
     env: { ...process.env, NODE_OPTIONS, ...extra },
   }),
 )
+const ajudantes = [
+  "ouvir/ouvir.mjs",
+  ...(TEM_PARCEIRA ? ["ponte.mjs"] : []),
+].map(ligaAjudante)
 
 let desligando = false
 function desligar(codigo) {
@@ -47,7 +79,7 @@ function desligar(codigo) {
     return
   }
   desligando = true
-  for (const parte of partes) {
+  for (const parte of [...partes, ...ajudantes]) {
     parte.kill("SIGTERM")
   }
   setTimeout(() => process.exit(codigo), ESPERA_AO_DESLIGAR_MS)

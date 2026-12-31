@@ -1,6 +1,6 @@
 ﻿# Instala ou atualiza o robô do WhatsApp neste computador, com Docker Desktop.
 # Pode rodar de novo: as senhas, as conversas e a configuração são mantidas.
-param([switch]$TrocarSenha, [string]$Destino, [switch]$SemAtalhos)
+param([switch]$TrocarSenha, [switch]$NovaPessoa, [string]$Destino, [switch]$SemAtalhos)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $Origem = Split-Path -Parent $PSScriptRoot
@@ -176,6 +176,12 @@ function Protege-Pasta($pasta) {
   }
 }
 
+function Pede-Email($pergunta) {
+  $lido = ''
+  while ($lido -notmatch '^[^@\s"]+@[^@\s"]+\.[^@\s"]+$') { $lido = (Read-Host $pergunta).Trim().ToLower() }
+  return $lido
+}
+
 function Prepara-Conta($email, $senha) {
   $pedido = @{ email = $email; nome = 'Bessa Advocacia' }
   if ($senha) { $pedido.senha = $senha }
@@ -216,10 +222,23 @@ try {
     exit 0
   }
 
+  if ($NovaPessoa) {
+    if (-not $email) { throw 'O robô ainda não foi instalado.' }
+    Set-Location $Destino
+    $nome = ''
+    while (-not $nome) { $nome = (Read-Host 'Nome da pessoa, como vai aparecer nas conversas').Trim() }
+    $pessoa = Pede-Email 'E-mail que ela vai usar para entrar'
+    if ($pessoa -eq $email) { throw 'Esse e-mail já é o seu. Use outro para a pessoa.' }
+    $saida = No-Robo @('robo', 'node', 'node_modules/.pnpm/preparar.mjs') (@{ dono = $email; email = $pessoa; nome = $nome; senha = (Pede-Senha) } | ConvertTo-Json -Compress)
+    if ($saida -notmatch 'PREPARADO ') { throw 'O acesso não foi criado.' }
+    Write-Host "Pronto. $nome entra em $Endereco com $pessoa e a senha criada agora." -ForegroundColor Green
+    exit 0
+  }
+
   $senha = $null
   if (-not $email) {
     Passo 'Seu acesso ao robô (fica só neste computador)'
-    while ($email -notmatch '^[^@\s"]+@[^@\s"]+\.[^@\s"]+$') { $email = (Read-Host 'Qual e-mail você quer usar para entrar?').Trim().ToLower() }
+    $email = Pede-Email 'Qual e-mail você quer usar para entrar?'
     $senha = Pede-Senha
     if (-not $SemAtalhos) { Protege-Pasta $Destino }
   }
@@ -227,7 +246,7 @@ try {
   Copia-Programa
   Set-Location $Destino
 
-  Passo 'Ligando o robô (na primeira vez baixa cerca de 1 GB e leva alguns minutos)'
+  Passo 'Ligando o robô (na primeira vez baixa cerca de 2 GB e leva alguns minutos)'
   if ((Roda 'docker' @('compose', '--progress', 'quiet', 'pull', '--ignore-buildable', '--quiet')) -ne 0) { throw 'Não consegui baixar os programas. Confira a internet e rode de novo.' }
   if ((Roda 'docker' @('compose', '--progress', 'quiet', 'up', '-d', '--build', '--wait', '--wait-timeout', '900')) -ne 0) {
     [void](Roda 'docker' @('compose', 'logs', '--tail', '30', 'robo'))

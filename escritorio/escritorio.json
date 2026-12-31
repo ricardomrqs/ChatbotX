@@ -84,6 +84,7 @@
     "endereco": "Atendemos de segunda a sexta, das 9h às 11h e das 13h às 17h.\n\nRua Luiz Soares, 479, Sala 05, Bairro Fabrício, Uberaba/MG. Para quem é de outra cidade, atendemos por vídeo.\n\nPara começar um atendimento, é só escrever sua mensagem.",
     "forma": "Como você prefere ser atendido? O escritório fica em Uberaba/MG, e também atendemos por vídeo.",
     "repete": "Por favor, toque em uma das opções. Se preferir falar com uma pessoa, escreva de novo e eu passo para a equipe.",
+    "confere": "Anotei assim:\nNome: {{Nome completo}}\nAssunto: {{Assunto}}\n\nSe algo estiver errado, escreva aqui que a equipe corrige.",
     "aberto": "Obrigado! Suas informações já estão com a equipe. A conversa continua por aqui, assim que alguém estiver disponível.",
     "fechado": "Obrigado! Suas informações ficaram registradas. Atendemos de segunda a sexta, das 9h às 11h e das 13h às 17h, e vamos responder por aqui no próximo horário de atendimento.",
     "dadosInicio": "Para preparar os seus documentos, vou pedir alguns dados. São oito perguntas automáticas e rápidas. Usamos as respostas só para a procuração, o contrato e o seu caso: https://www.bessaadvocacia.com.br/privacidade/",
@@ -113,6 +114,38 @@
     {
       "atalho": "contrato",
       "texto": "Enviei o contrato para assinatura. Se tiver dificuldade para assinar ou alguma dúvida sobre o texto, me avise por aqui."
+    }
+  ],
+  "avisos": [
+    {
+      "nome": "crm_documentos",
+      "texto": "Olá, {{1}}. Aqui é da Bessa Advocacia. Para darmos andamento, ainda precisamos de: {{2}}. Você pode mandar foto ou arquivo por aqui mesmo.",
+      "exemplos": ["Maria", "RG e comprovante de endereço"]
+    },
+    {
+      "nome": "crm_audiencia_marcada",
+      "texto": "Olá, {{1}}. Aqui é da Bessa Advocacia. Sua audiência está marcada para {{2}}, às {{3}}. Local ou link: {{4}}. Qualquer dúvida, responda esta mensagem.",
+      "exemplos": ["Maria", "15/03/2027", "14:00", "Fórum de Uberaba"]
+    },
+    {
+      "nome": "crm_audiencia_lembrete",
+      "texto": "Olá, {{1}}. Aqui é da Bessa Advocacia, para lembrar da sua audiência: {{2}}, às {{3}}. Local ou link: {{4}}. Leve um documento com foto.",
+      "exemplos": ["Maria", "15/03/2027", "14:00", "Fórum de Uberaba"]
+    },
+    {
+      "nome": "crm_boas_vindas",
+      "texto": "Olá, {{1}}. Confirmamos que o seu contrato com a Bessa Advocacia, da área {{2}}, está fechado. Avisaremos por aqui quando houver novidade no caso.",
+      "exemplos": ["Maria", "Trabalhista"]
+    },
+    {
+      "nome": "crm_parcela_vence",
+      "texto": "Olá, {{1}}. Aqui é da Bessa Advocacia. Lembrete: sua parcela de {{2}} vence em {{3}}. Se já pagou, pode desconsiderar.",
+      "exemplos": ["Maria", "R$ 500,00", "10/02/2027"]
+    },
+    {
+      "nome": "crm_parcela_atrasada",
+      "texto": "Olá, {{1}}. Aqui é da Bessa Advocacia. Não localizamos o pagamento da parcela de {{2}}, que venceu em {{3}}. Se já pagou, mande o comprovante por aqui.",
+      "exemplos": ["Maria", "R$ 500,00", "10/02/2027"]
     }
   ]
 }
