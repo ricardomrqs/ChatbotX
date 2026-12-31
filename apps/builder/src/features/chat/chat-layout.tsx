@@ -14,6 +14,7 @@ import {
   SheetTitle,
 } from "@chatbotx.io/ui/components/ui/sheet"
 import { useIsMobileState } from "@chatbotx.io/ui/hooks/use-mobile"
+import { cn } from "@chatbotx.io/ui/lib/utils"
 import { Loader2Icon } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useEffect, useState } from "react"
@@ -26,6 +27,7 @@ import {
 import { useConversationIdParam } from "../conversations/hooks/use-conversation-id-param"
 import type { ConversationResource } from "../conversations/schema/resource"
 import { useCallPlaybackStore } from "../messages/store/call-playback-store"
+import { useOfficeInbox } from "../office-inbox/office-inbox-provider"
 import {
   ContactDetailPane,
   ConversationListPane,
@@ -47,6 +49,7 @@ type ChatLayoutProps = {
 
 export const ChatLayout = (props: ChatLayoutProps) => {
   const t = useTranslations()
+  const isOffice = useOfficeInbox() !== null
   const {
     canViewEmailAndPhone = true,
     canOpenBroadcasts = false,
@@ -160,7 +163,12 @@ export const ChatLayout = (props: ChatLayoutProps) => {
         {isMobile === true && (
           // Fills the height `FullBleed` derives from the shell rather than
           // naming a viewport unit of its own — see the desktop group below.
-          <div className="flex min-h-0 flex-1 flex-col">
+          <div
+            className={cn(
+              "flex min-h-0 flex-1 flex-col",
+              isOffice && "office-inbox",
+            )}
+          >
             {activeConversationId ? (
               <MessageThreadPane
                 {...paneState}
@@ -175,7 +183,12 @@ export const ChatLayout = (props: ChatLayoutProps) => {
                 workspaceId={workspaceId}
               />
             ) : (
-              <div className="min-h-0 flex-1 overflow-y-auto p-3">
+              <div
+                className={cn(
+                  "min-h-0 flex-1 overflow-y-auto",
+                  !isOffice && "p-3",
+                )}
+              >
                 <ConversationListPane
                   canViewEmailAndPhone={canViewEmailAndPhone}
                   hasStore={hasStore}
@@ -193,7 +206,10 @@ export const ChatLayout = (props: ChatLayoutProps) => {
               open={isContactSheetOpen}
             >
               <SheetContent
-                className="w-[85vw] overflow-y-auto px-4 py-3 sm:max-w-sm"
+                className={cn(
+                  "w-[85vw] overflow-y-auto sm:max-w-sm",
+                  isOffice ? "office-inbox" : "px-4 py-3",
+                )}
                 side="right"
               >
                 <SheetHeader className="sr-only">
@@ -218,10 +234,15 @@ export const ChatLayout = (props: ChatLayoutProps) => {
           // so `h-[100dvh]`/`h-full` here are silently dead and the group
           // collapses to its panes' content height — a short inbox with dead
           // space under it on a tall viewport.
-          <ResizablePanelGroup className="min-h-0 flex-1 items-stretch">
+          <ResizablePanelGroup
+            className={cn(
+              "min-h-0 flex-1 items-stretch",
+              isOffice && "office-inbox",
+            )}
+          >
             {/* CONVERSATION LIST */}
             <ResizablePanel
-              className="p-3"
+              className={cn(!isOffice && "p-3")}
               defaultSize={`${layout[0] ?? 25}%`}
               maxSize={"30%"}
               minSize={"20%"}
@@ -237,7 +258,7 @@ export const ChatLayout = (props: ChatLayoutProps) => {
 
             {/* MESSAGE LIST */}
             <ResizablePanel
-              className="pt-3"
+              className={cn(!isOffice && "pt-3")}
               defaultSize={`${layout[1] ?? 50}%`}
             >
               <MessageThreadPane {...paneState} workspaceId={workspaceId} />
@@ -247,7 +268,10 @@ export const ChatLayout = (props: ChatLayoutProps) => {
 
             {/* CONTACT DETAIL */}
             <ResizablePanel
-              className="overflow-y-auto! h-full min-h-0 px-4 py-3"
+              className={cn(
+                "overflow-y-auto! h-full min-h-0",
+                !isOffice && "px-4 py-3",
+              )}
               defaultSize={`${layout[2] ?? 25}%`}
               maxSize={"30%"}
               minSize={"20%"}

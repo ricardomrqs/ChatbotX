@@ -4,6 +4,7 @@ import { cookies } from "next/headers"
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
 import { FullBleed } from "@/components/full-bleed"
+import { env } from "@/env"
 import { ChatLayout } from "@/features/chat/chat-layout"
 import { getInboxInitialState } from "@/features/chat/queries/get-inbox-initial-state.query"
 import { ChatStoreProvider } from "@/features/chat/store/chat-store-provider"
@@ -16,6 +17,7 @@ import {
   loadConversationFilterParams,
   normalizeInboxUrlFilters,
 } from "@/features/conversations/lib/conversation-filter-url"
+import { OfficeInboxProvider } from "@/features/office-inbox/office-inbox-provider"
 import { workspaceHasStore } from "@/features/orders/lib/workspace-has-store"
 import {
   hasWorkspacePermission,
@@ -145,13 +147,19 @@ async function InboxContent({
 
   return (
     <ChatStoreProvider initialState={initialState}>
-      <ChatLayout
-        canOpenBroadcasts={canOpenBroadcasts}
-        canViewEmailAndPhone={canViewEmailAndPhone}
-        hasStore={hasStore}
-        layout={layout}
-        workspaceId={workspaceId}
-      />
+      <OfficeInboxProvider
+        settings={
+          env.OFFICE_INBOX ? { crmUrl: env.CRM_PUBLIC_URL ?? null } : null
+        }
+      >
+        <ChatLayout
+          canOpenBroadcasts={canOpenBroadcasts}
+          canViewEmailAndPhone={canViewEmailAndPhone}
+          hasStore={hasStore}
+          layout={layout}
+          workspaceId={workspaceId}
+        />
+      </OfficeInboxProvider>
     </ChatStoreProvider>
   )
 }

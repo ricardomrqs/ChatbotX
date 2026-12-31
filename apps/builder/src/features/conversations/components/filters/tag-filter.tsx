@@ -212,7 +212,16 @@ function TagMatchPanel({ filters, onChange }: PanelProps) {
  * nothing. Every edit goes through `filter-by-changes`, so a combination the
  * list rejects cannot be built.
  */
-export function TagFilter({ filters, onChange }: PanelProps) {
+export function TagFilter({
+  filters,
+  onChange,
+  pillClassName,
+  pillLabel,
+}: PanelProps & {
+  /** Shows the filter as a named pill with this look instead of an icon. */
+  pillClassName?: string
+  pillLabel?: string
+}) {
   const t = useTranslations()
   const navId = useId()
   const [isOpen, setIsOpen] = useState(false)
@@ -245,18 +254,32 @@ export function TagFilter({ filters, onChange }: PanelProps) {
           render={
             <PopoverTrigger
               render={
-                <ToolbarButton
-                  aria-label={label}
-                  aria-pressed={count > 0}
-                  className="relative"
-                  isActive={count > 0}
-                />
+                pillClassName ? (
+                  <button
+                    aria-label={label}
+                    aria-pressed={count > 0}
+                    className={pillClassName}
+                    type="button"
+                  />
+                ) : (
+                  <ToolbarButton
+                    aria-label={label}
+                    aria-pressed={count > 0}
+                    className="relative"
+                    isActive={count > 0}
+                  />
+                )
               }
             />
           }
         >
-          <TagsIcon aria-hidden className="size-4" />
-          {count > 0 && (
+          {pillClassName ? (
+            (pillLabel ?? name)
+          ) : (
+            <TagsIcon aria-hidden className="size-4" />
+          )}
+          {count > 0 && pillClassName && ` ${count}`}
+          {count > 0 && !pillClassName && (
             <Badge
               aria-hidden
               // Offset into the row's own padding (2 px sideways, 4 px above), so the icon stays readable at 24 and 32 px and the scroller does not clip it.

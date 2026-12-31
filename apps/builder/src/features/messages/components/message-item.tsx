@@ -69,6 +69,11 @@ import {
   ReviewRootVerdict,
 } from "@/features/conversations/components/review-thread-parts"
 import type { ConversationParticipantResource } from "@/features/conversations/schema/resource"
+import { isAudioTranscript } from "@/features/office-inbox/lib/message-sender"
+import {
+  OfficeBubble,
+  type OfficeBubbleOptions,
+} from "@/features/office-inbox/office-bubble"
 import {
   OutgoingTranslationStatus,
   useOutgoingTranslationStatus,
@@ -174,6 +179,8 @@ type MessageItemProps = {
    * back). Draws a small SMS badge on the bubble's corner.
    */
   viaSms?: boolean
+  /** Office inbox only: one bubble with the sender, the files, the text and the time. */
+  office?: OfficeBubbleOptions
 }
 
 /**
@@ -232,6 +239,7 @@ export const MessageItem = (props: MessageItemProps) => {
     isFailedReviewRootReply = false,
     textFormatting = RAW_TEXT,
     viaSms = false,
+    office,
   } = props
   const t = useTranslations("messages")
   const tRouting = useTranslations("conversationRouting")
@@ -340,9 +348,46 @@ export const MessageItem = (props: MessageItemProps) => {
   }
 
   const createdAt = new Date(message.createdAt)
+  const officeBubble =
+    office &&
+    variant !== "full" &&
+    !(isComment || suppressRawText || unsupportedContent) &&
+    (isDeleted || message.text || hasAttachments) ? (
+      <OfficeBubble
+        {...office}
+        attachments={
+          !isDeleted && hasAttachments ? (
+            <RenderAttachments message={message} />
+          ) : null
+        }
+        dateTime={createdAt.toISOString()}
+        isDeleted={isDeleted}
+        isTranscript={isAudioTranscript(message.contentAttributes)}
+        side={variant}
+        text={
+          isDeleted ? (
+            <span className="text-xs italic">{t("messageDeleted")}</span>
+          ) : (
+            message.text && (
+              <>
+                <FormattedText
+                  {...textFormatting}
+                  text={translation?.mainText ?? message.text}
+                />
+                {translation?.footer}
+              </>
+            )
+          )
+        }
+        time={formatClock(createdAt)}
+      />
+    ) : null
 
   return (
-    <MessageBubble className="group" variant={variant}>
+    <MessageBubble
+      className={cn("group", officeBubble && "w-full")}
+      variant={variant}
+    >
       {variant === "left" && avatarUrl && !whatsappCall && (
         <Avatar className="mt-2 size-7 self-start">
           <AvatarImage alt="" src={avatarUrl} />
@@ -364,7 +409,8 @@ export const MessageItem = (props: MessageItemProps) => {
             {tRouting("echo.partner")}
           </span>
         )}
-        {isComment ? (
+        {officeBubble}
+        {isComment && (
           <div
             className={cn(
               "relative text-sm",
@@ -405,7 +451,8 @@ export const MessageItem = (props: MessageItemProps) => {
               </span>
             )}
           </div>
-        ) : (
+        )}
+        {!(isComment || officeBubble) && (
           <>
             {(isDeleted || (message.text && message.text.length > 0)) &&
               !suppressRawText && (
@@ -592,7 +639,7 @@ export const MessageItem = (props: MessageItemProps) => {
           />
         )}
       </div>
-      {variant !== "full" && (
+      {variant !== "full" && !officeBubble && (
         // Sits beside the bubble (after it for incoming, before it for
         // outgoing via the reversed row) and appears the moment the bubble
         // is hovered, or when one of its action buttons has keyboard focus —

@@ -25,3 +25,23 @@
     display: none !important;
   }
 }
+
+/* The office's conversations screen (features/office-inbox): green for the
+   conversation, blue for what opens the CRM. */
+.office-inbox {
+  --primary: #12703f;
+  --primary-foreground: #ffffff;
+  --office-link: #1a56bd;
+  --office-chat: #eee9e1;
+  --office-bubble-in: #ffffff;
+  --office-bubble-out: #d8f8d0;
+}
+
+.dark .office-inbox {
+  --primary: #4cc38a;
+  --primary-foreground: #08130d;
+  --office-link: #8ab4ff;
+  --office-chat: #14181b;
+  --office-bubble-in: #22282d;
+  --office-bubble-out: #174a35;
+}

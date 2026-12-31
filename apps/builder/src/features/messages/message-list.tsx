@@ -30,6 +30,10 @@ import {
   isReviewRootMessage,
 } from "../conversations/lib/review-thread"
 import type { ConversationParticipantResource } from "../conversations/schema/resource"
+import { DaySeparator } from "../office-inbox/day-separator"
+import { messageSenderOf } from "../office-inbox/lib/message-sender"
+import { MessageFileActions } from "../office-inbox/message-file-actions"
+import { useOfficeInbox } from "../office-inbox/office-inbox-provider"
 import { changeMessageAttributesAction } from "./actions/change-message-attributes.action"
 import { deleteMessageAction } from "./actions/delete-message.action"
 import { editMessageAction } from "./actions/edit-message.action"
@@ -118,6 +122,25 @@ export function MessageList() {
     activeConversation?.recentParticipants,
     session.data?.user,
   ])
+
+  const office = useOfficeInbox()
+  const officeOptionsOf = (message: MessageResourceWithRelations) => {
+    if (!office) {
+      return
+    }
+    const contactId = activeConversation?.contactId
+    return {
+      sender: messageSenderOf(message),
+      fileActions:
+        office.crmUrl && contactId && message.messageType === "incoming" ? (
+          <MessageFileActions
+            contactId={contactId}
+            crmUrl={office.crmUrl}
+            message={message}
+          />
+        ) : undefined,
+    }
+  }
 
   // Asks for the visible inbound messages to be translated; a no-op while
   // translation is off, so the Inbox is unchanged for such workspaces.
@@ -391,7 +414,12 @@ export function MessageList() {
     // `min-h-0`: Virtuoso's scroller is `height: 100%`, so without it this item
     // is floored at the full list height and pushes the composer below the fold
     // instead of scrolling inside itself.
-    <div className="relative flex min-h-0 flex-1 flex-col px-3">
+    <div
+      className={cn(
+        "relative flex min-h-0 flex-1 flex-col",
+        office ? "bg-(--office-chat) px-6" : "px-3",
+      )}
+    >
       {tiktokAd ? <TiktokAdCard ad={tiktokAd} /> : null}
       <Virtuoso
         alignToBottom={true}
@@ -406,12 +434,20 @@ export function MessageList() {
         firstItemIndex={firstItemIndex}
         followOutput
         initialTopMostItemIndex={{ index: "LAST" }}
-        itemContent={(_, message) => (
-          <div className="pb-1.5">
+        itemContent={(index, message) => (
+          <div className="flex flex-col pb-1.5">
+            {office && (
+              <DaySeparator
+                at={message.createdAt}
+                previousAt={messages[index - firstItemIndex - 1]?.createdAt}
+              />
+            )}
             <TranslatedMessage message={message}>
               {(translation) => (
                 <MessageItem
-                  authorMarker={authorMarkerByMessageId.get(message.id)}
+                  authorMarker={
+                    office ? undefined : authorMarkerByMessageId.get(message.id)
+                  }
                   canPrivateReply={(comment) =>
                     canPrivateReplyToComment({
                       channel: activeChannel,
@@ -432,6 +468,7 @@ export function MessageList() {
                   )}
                   key={message.id}
                   message={message}
+                  office={officeOptionsOf(message)}
                   onChangeHide={() => handleChangeHideState(message)}
                   onChangeLike={() => handleChangeLikeState(message)}
                   onDelete={() => {

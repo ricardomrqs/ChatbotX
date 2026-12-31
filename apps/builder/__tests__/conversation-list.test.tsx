@@ -35,6 +35,10 @@ vi.mock("react-virtuoso", () => ({
   },
 }))
 
+vi.mock("@/features/office-inbox/office-conversation-item", () => ({
+  OfficeConversationItem: () => null,
+}))
+
 vi.mock("@/features/conversations/conversation-item", () => ({
   default: ({ onSelect }: { onSelect: () => void }) => (
     <button onClick={onSelect} type="button">

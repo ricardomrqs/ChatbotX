@@ -9,6 +9,7 @@ import { Button } from "@chatbotx.io/ui/components/ui/button"
 import { Form } from "@chatbotx.io/ui/components/ui/form"
 import { Textarea } from "@chatbotx.io/ui/components/ui/textarea"
 import { useIsTouchDevice } from "@chatbotx.io/ui/hooks/use-touch-device"
+import { cn } from "@chatbotx.io/ui/lib/utils"
 import { createId } from "@chatbotx.io/utils"
 import { channelTypes } from "@chatbotx.io/utils/channel"
 import { conversationKindOfSource } from "@chatbotx.io/utils/conversation"
@@ -55,6 +56,7 @@ import { InboxIcon } from "@/features/inboxes/components/inbox-icon"
 import { MediaLibraryTrigger } from "@/features/media-library/components/media-library-trigger"
 import type { ListFilesResponse } from "@/features/media-library/schema"
 import { ManualCapiSignalPopover } from "@/features/meta-conversions/components/manual-capi-signal-popover"
+import { useOfficeInbox } from "@/features/office-inbox/office-inbox-provider"
 import { QuickRepliesPopover } from "@/features/saved-replies/quick-replies-popover"
 import type { SavedReplyResource } from "@/features/saved-replies/schema/resource"
 import type { TextRange } from "@/features/saved-replies/slash-menu"
@@ -125,6 +127,7 @@ export const MessageInput = () => {
 
 const MessageComposer = ({ conversationId }: { conversationId: string }) => {
   const t = useTranslations()
+  const isOffice = useOfficeInbox() !== null
   const session = authClient.useSession()
 
   const isTouchDevice = useIsTouchDevice()
@@ -843,14 +846,16 @@ const MessageComposer = ({ conversationId }: { conversationId: string }) => {
 
   // Tagging does not depend on the send window or thread ownership, so the
   // grid is shown in every composer state below.
-  const tagGrid = conversation ? (
-    <ComposerTagGrid
-      contactId={conversation.contact?.id ?? null}
-      isContactBlocked={Boolean(conversation.contact?.blockedAt)}
-      key={`tag-grid-${conversation.id}`}
-      workspaceId={conversation.workspaceId}
-    />
-  ) : null
+  // The office screen shows the tags in the list and in the side panel.
+  const tagGrid =
+    conversation && !isOffice ? (
+      <ComposerTagGrid
+        contactId={conversation.contact?.id ?? null}
+        isContactBlocked={Boolean(conversation.contact?.blockedAt)}
+        key={`tag-grid-${conversation.id}`}
+        workspaceId={conversation.workspaceId}
+      />
+    ) : null
 
   // The files of the message. While one is uploading it stays above every
   // notice that replaces the composer, with its Cancel. Once its parts are in
@@ -1015,12 +1020,20 @@ const MessageComposer = ({ conversationId }: { conversationId: string }) => {
     !(hasFiles || (form.formState.isValid && !form.formState.isSubmitting))
 
   return (
-    <div className="m-3 shrink-0 rounded-xl border pt-2">
+    <div
+      className={cn(
+        "shrink-0",
+        isOffice ? "border-t bg-muted px-4 py-3" : "m-3 rounded-xl border pt-2",
+      )}
+    >
       {tagGrid}
       <Form {...form}>
         <form
           aria-label="Message input form"
-          className="flex w-full flex-col"
+          className={cn(
+            "flex w-full",
+            isOffice ? "flex-wrap items-end gap-1.5 [&>p]:w-full" : "flex-col",
+          )}
           onSubmit={async (e) => {
             e.preventDefault()
             await sendMessage()
@@ -1092,15 +1105,21 @@ const MessageComposer = ({ conversationId }: { conversationId: string }) => {
               </Button>
             </div>
           )}
-          {draft.recovery && (
-            <ComposerRecoveryNotice
-              onDiscard={composerAttachments.discardRecoveredMessage}
-              onSendAgain={sendRecoveredMessage}
-              recovery={draft.recovery}
-            />
-          )}
-          {attachmentTray}
-          <div className="mb-1 w-full px-2.5 py-1">
+          <div className={isOffice ? "w-full empty:hidden" : "contents"}>
+            {draft.recovery && (
+              <ComposerRecoveryNotice
+                onDiscard={composerAttachments.discardRecoveredMessage}
+                onSendAgain={sendRecoveredMessage}
+                recovery={draft.recovery}
+              />
+            )}
+            {attachmentTray}
+          </div>
+          <div
+            className={cn(
+              isOffice ? "order-1 min-w-48 flex-1" : "mb-1 w-full px-2.5 py-1",
+            )}
+          >
             <Controller
               control={form.control}
               name="text"
@@ -1109,7 +1128,12 @@ const MessageComposer = ({ conversationId }: { conversationId: string }) => {
                   <Textarea
                     aria-label={t("actions.typeMessage")}
                     autoComplete="off"
-                    className="h-16 resize-none border-0 px-1.5 py-1 shadow-none focus:ring-0 focus-visible:ring-0 dark:bg-neutral-900"
+                    className={cn(
+                      "resize-none",
+                      isOffice
+                        ? "max-h-40 min-h-11 rounded-3xl border-transparent bg-background px-4 py-2.5 shadow-none"
+                        : "h-16 border-0 px-1.5 py-1 shadow-none focus:ring-0 focus-visible:ring-0 dark:bg-neutral-900",
+                    )}
                     disabled={isRestoring}
                     enterKeyHint={isTouchDevice ? "enter" : "send"}
                     placeholder={t("actions.messagePlaceholder")}
@@ -1144,9 +1168,23 @@ const MessageComposer = ({ conversationId }: { conversationId: string }) => {
               preview={translationPreview}
             />
           )}
-          <div className="scrollbar-hide flex w-full items-center gap-2 overflow-x-auto ps-2.5">
-            <div className="flex min-w-0 flex-1 items-center gap-1">
-              <InboxIcon channel={(channel ?? "webchat") as ChannelType} />
+          <div
+            className={cn(
+              "flex items-center gap-2",
+              isOffice
+                ? "contents"
+                : "scrollbar-hide w-full overflow-x-auto ps-2.5",
+            )}
+          >
+            <div
+              className={cn(
+                "flex min-w-0 items-center gap-1",
+                isOffice ? "h-11 shrink-0 empty:hidden" : "flex-1",
+              )}
+            >
+              {!isOffice && (
+                <InboxIcon channel={(channel ?? "webchat") as ChannelType} />
+              )}
               {conversation && (
                 <ComposerTargetLanguage
                   conversation={conversation}
@@ -1157,7 +1195,14 @@ const MessageComposer = ({ conversationId }: { conversationId: string }) => {
               )}
             </div>
 
-            <div className="message-toolbar flex shrink-0 items-center gap-2">
+            <div
+              className={cn(
+                "message-toolbar",
+                isOffice
+                  ? "contents [&>button]:h-11"
+                  : "flex shrink-0 items-center gap-2",
+              )}
+            >
               {!hasFiles && (
                 <InputMenu
                   bypassThreadControlLock={bypassThreadControlLock}
@@ -1215,10 +1260,13 @@ const MessageComposer = ({ conversationId }: { conversationId: string }) => {
               )}
               <Button
                 aria-label={sendButtonLabel}
-                className="px-2 py-1.5 [&_svg]:size-5"
+                className={cn(
+                  "[&_svg]:size-5",
+                  isOffice ? "order-2 size-11 rounded-full" : "px-2 py-1.5",
+                )}
                 disabled={isSendDisabled}
                 type="submit"
-                variant="ghost"
+                variant={isOffice ? "default" : "ghost"}
               >
                 {isBatchActive ? (
                   <Loader2Icon aria-hidden className="animate-spin" />
